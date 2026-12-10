@@ -6,9 +6,10 @@ const pages = process.env.GITHUB_PAGES === "1";
 const basePath = pages ? "/invoiceDesk" : "";
 
 const nextConfig: NextConfig = {
-  // Not supported with static export; the app keeps all data in the browser anyway.
-  cacheComponents: !pages,
-  partialPrefetching: !pages,
+  // Off everywhere: not supported with static export (and route segment config like
+  // `dynamic = "force-static"` is rejected when it is on); the app keeps all data in the browser anyway.
+  cacheComponents: false,
+  partialPrefetching: false,
   ...(pages && { output: "export", basePath, trailingSlash: true, images: { unoptimized: true } }),
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
   turbopack: {

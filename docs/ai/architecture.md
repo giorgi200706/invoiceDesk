@@ -37,7 +37,7 @@ Next.js 16 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS 4, Vites
 | `invoice.ts` | `src/lib/` | Line totals (qty in thousandths × price in tetri), money formatting, invoice number `YYYYMMDD-N`. |
 | `validate.ts` | `src/lib/` | Field format checks (email, Georgian IBAN with checksum, tax ID 9 / personal no. 11 digits, phone); return an error key (translated in the UI) or "". |
 | `store.ts` | `src/app/` | Client data store in localStorage (seller, customers, products, invoices, counter) + `useData` hook. |
-| `InvoiceApp` | `src/app/` | `/`: tabs for new invoice, invoice list (search/filter), customers, products, my data. |
+| `InvoiceApp` | `src/app/` | `/app/`: tabs for new invoice, invoice list (search/filter), customers, products, my data. |
 | `InvoiceView` | `src/app/` | Printable invoice sheet; the only thing that prints. PDF = browser print → "Save as PDF". |
 | `AmountToWords` | `src/app/` | Client component: amount input + live result on `/words`. |
 | `/tests` page, `TestResults` | `src/app/tests/` | Runs every suite's cases in the browser, shows each green/red plus a summary. New suite = add it to the `suites` list there. |
@@ -52,3 +52,6 @@ Next.js 16 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS 4, Vites
 - User rule: never save invalid input. Every form validates on save, marks bad fields red with a message, and refuses to save.
 - User rule: every new logic function gets a `*.cases.ts` file, a Vitest suite and a section on `/tests`.
 - Deploy: GitHub Pages (static export, `GITHUB_PAGES=1` → `output: "export"`, basePath `/invoiceDesk`; Cache Components off there). Workflow `.github/workflows/pages.yml` runs lint + tests + build on push to `main`. Any absolute URL built by hand must use `NEXT_PUBLIC_BASE_PATH`.
+- Routes: each route group has its own root layout (correct `<html lang>`): `(ka)` `/` landing, `(en)` `/en/`, `(ru)` `/ru/`, `(app)` `/app/` (the app shell + `InvoiceApp`), `/words/` (tool + SEO text), `/tests/` (noindex). Landing pages live in `src/landing/` and must not import the store or app shell (keeps them light). `src/lib/site.ts` holds SITE_URL/name; `src/lib/seo.ts` builds metadata and JSON-LD. Icons, `og.png`, manifest, sitemap, robots are in `src/app/`. Cache Components is off in all builds (static export needs it off; one setting avoids dev-only errors).
+- `detectLang` (`src/lib/detectLang.ts`): first-visit language from saved choice, browser language, time zone. Landing → app hands the language over as `/app/?lang=xx`.
+

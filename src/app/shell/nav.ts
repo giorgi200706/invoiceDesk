@@ -38,7 +38,7 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 function navigate(hash: string) {
   // full load on purpose: the hash is read once the home page mounts
   // BASE: "/invoiceDesk" on GitHub Pages, "" locally (set in next.config.ts)
-  const home = BASE + "/";
+  const home = BASE + "/app/";
   if (window.location.pathname.replace(/\/?$/, "/") !== home) window.location.assign(home + hash);
   else window.location.hash = hash;
 }

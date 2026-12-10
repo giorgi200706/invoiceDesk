@@ -5,6 +5,7 @@ export const en: typeof ka = {
   keyboard: { label: "Georgian keyboard", on: "ქა", off: "EN" },
   language: { label: "Language", names: { ka: "ქართული", en: "English", ru: "Русский" } },
   theme: { label: "Dark mode" },
+  pwa: { install: "Install app", installHint: "Install Invoice Desk as an app: opens in its own window and works offline" },
   err: {
     email: "Invalid e-mail format (e.g. name@example.ge)",
     ibanFormat: "Invalid IBAN: GE + 2 digits + 2 letters + 16 digits (22 characters)",

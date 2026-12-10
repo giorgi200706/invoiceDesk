@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { browserLangHints, detectLang } from "@/lib/detectLang";
 import { DEFAULT_LANG, DICTS, LANGS, type Dict, type Lang } from "./index";
 
 const STORAGE_KEY = "kvitari-lang";
@@ -17,11 +18,21 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
 
   useEffect(() => {
+    // Order: ?lang= (explicit handoff from a landing page, saved) -> saved choice -> detected from the browser
+    // (not saved: only an explicit choice is remembered).
+    let next: Lang | null = null;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (saved && (LANGS as readonly string[]).includes(saved)) setLangState(saved as Lang);
+      const q = new URLSearchParams(window.location.search).get("lang");
+      if (q && (LANGS as readonly string[]).includes(q)) {
+        next = q as Lang;
+        localStorage.setItem(STORAGE_KEY, q);
+      } else {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        next = detectLang(browserLangHints(saved && (LANGS as readonly string[]).includes(saved) ? saved : null));
+      }
     } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (next && next !== DEFAULT_LANG) setLangState(next);
   }, []);
 
   useEffect(() => {

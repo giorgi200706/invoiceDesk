@@ -58,7 +58,7 @@ export function Logo({ size = 32, tagline, className = "", markOnly = false }: L
             className="font-semibold tracking-tight text-slate-900 dark:text-white"
             style={{ fontSize: size * 0.62 }}
           >
-            Kvitari
+            Invoice Desk
           </span>
           {tagline && (
             <span className="mt-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">

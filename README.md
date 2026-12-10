@@ -1,4 +1,4 @@
-# Kvitari — Invoice Generator
+# Invoice Desk — Invoice Generator
 
 Create invoices quickly, then print them or send them as PDF.
 

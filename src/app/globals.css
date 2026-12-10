@@ -10,7 +10,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans), var(--font-noto-georgian), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
@@ -23,7 +23,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* Intro animation */
@@ -91,3 +91,8 @@ html[data-invoice-style="plain"] .inv-stamp { filter: none; }
     print-color-adjust: exact;
   }
 }
+
+/* ---- Landing hero: the real invoice sheet, scaled down inside a fixed-size box (no layout shift) ---- */
+.sheet-box { --w: 300px; --s: 0.378; width: var(--w); aspect-ratio: 210 / 297; position: relative; overflow: hidden; border-radius: 6px; }
+.sheet-box > .sheet-inner { position: absolute; top: 0; left: 0; width: 210mm; transform-origin: top left; transform: scale(var(--s)); }
+@media (min-width: 640px) { .sheet-box { --w: 380px; --s: 0.4788; } }

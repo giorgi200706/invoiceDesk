@@ -24,7 +24,7 @@ const noopSubscribe = () => () => {};
 
 type Props = { name?: string; tagline?: string };
 
-export function Intro({ name = "Kvitari", tagline }: Props) {
+export function Intro({ name = "Invoice Desk", tagline }: Props) {
   const { t } = useT();
   const line = tagline ?? t.tagline;
   const play = useSyncExternalStore(noopSubscribe, shouldPlay, () => false);

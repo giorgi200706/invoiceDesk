@@ -9,6 +9,7 @@ export const ka = {
   keyboard: { label: "ქართული კლავიატურა", on: "ქა", off: "EN" },
   language: { label: "ენა", names: { ka: "ქართული", en: "English", ru: "Русский" } },
   theme: { label: "მუქი რეჟიმი" },
+  pwa: { install: "დაინსტალირება", installHint: "დააინსტალირეთ Invoice Desk აპლიკაციად: გაიხსნება ცალკე ფანჯარაში და იმუშავებს ინტერნეტის გარეშეც" },
   err: {
     email: "ელ-ფოსტის ფორმატი არასწორია (მაგ: name@example.ge)",
     ibanFormat: "IBAN არასწორია: GE + 2 ციფრი + 2 ასო + 16 ციფრი (22 სიმბოლო)",

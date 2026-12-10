@@ -36,6 +36,8 @@ import { STATS_ACTUAL, STATS_CASES } from "@/lib/stats.cases";
 import { buildIndex, searchIndex } from "@/lib/search";
 import { ROWS, SEARCH_CASES, rowFields } from "@/lib/search.cases";
 import { DEMO_CASES, DEMO_CHECKS } from "@/lib/demoData.cases";
+import { detectLang } from "@/lib/detectLang";
+import { DETECT_LANG_CASES } from "@/lib/detectLang.cases";
 import { layoutInvoice } from "@/lib/invoiceLayout";
 import { LAYOUT_CASES, LAYOUT_INVALID } from "@/lib/invoiceLayout.cases";
 import { calcToText } from "@/lib/calc";
@@ -110,6 +112,14 @@ export function TestResults() {
         },
         LINE_TOTAL_CASES,
         INVALID_LINE_CASES,
+      ),
+    },
+    {
+      title: "ენის ამოცნობა (შენახული → ბრაუზერის ენა → სასაათო სარტყელი)",
+      results: runSuite(
+        (label: string) => detectLang(DETECT_LANG_CASES.find(([l]) => l === label)![1]),
+        DETECT_LANG_CASES.map(([label, , want]) => [label, want] as const),
+        [],
       ),
     },
     {

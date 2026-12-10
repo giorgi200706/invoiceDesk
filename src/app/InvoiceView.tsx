@@ -109,7 +109,7 @@ function BrandBar({ size = 22 }: { size?: number }) {
     <span className="inline-flex items-center gap-1.5">
       <LogoMark size={size} />
       <span className="font-semibold tracking-tight" style={{ fontSize: size * 0.62 }}>
-        Kvitari
+        Invoice Desk
       </span>
     </span>
   );
@@ -129,7 +129,7 @@ function Sheet({ children, page, pages, style }: { children: React.ReactNode; pa
       >
         <span className="inline-flex items-center gap-1">
           <LogoMark size={10} />
-          შექმნილია Kvitari-ით
+          შექმნილია Invoice Desk-ით
         </span>
         {pages > 1 && (
           <span>
@@ -296,7 +296,9 @@ function Totals({ inv }: { inv: Invoice }) {
 }
 
 /** The invoice: fixed A4 sheets (210x297 mm), the only thing that prints. Georgian only. */
-export function InvoiceView({ inv, style = "color" }: { inv: Invoice; style?: InvoiceStyle }) {
+/** `decorative`: used as a picture on the landing page, so the title is not a heading. */
+export function InvoiceView({ inv, style = "color", decorative = false }: { inv: Invoice; style?: InvoiceStyle; decorative?: boolean }) {
+  const Title = decorative ? "div" : "h1";
   const [y, m, d] = inv.date.split("-");
   const date = `${d}.${m}.${y}`;
   const { pages } = layoutInvoice(inv.lines.length, { allowOverflow: true }); // never crash on old data
@@ -316,7 +318,7 @@ export function InvoiceView({ inv, style = "color" }: { inv: Invoice; style?: In
                   <header className="mb-5 flex items-start justify-between">
                     <div>
                       <BrandBar />
-                      <h1 className="mt-3 text-[28px] font-bold leading-none tracking-tight">ინვოისი</h1>
+                      <Title className="mt-3 text-[28px] font-bold leading-none tracking-tight">ინვოისი</Title>
                     </div>
                     <div className="text-right text-[11px] leading-snug">
                       <div>

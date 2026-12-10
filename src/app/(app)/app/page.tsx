@@ -1,4 +1,4 @@
-import { InvoiceApp } from "./InvoiceApp";
+import { InvoiceApp } from "../../InvoiceApp";
 
 export default function Home() {
   return <InvoiceApp />;

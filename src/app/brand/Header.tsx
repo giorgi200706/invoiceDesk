@@ -12,14 +12,14 @@ type HeaderProps = {
   homeLabel?: string;
 };
 
-export function Header({ actions, tagline, homeLabel = "Kvitari" }: HeaderProps) {
+export function Header({ actions, tagline, homeLabel = "Invoice Desk" }: HeaderProps) {
   const { t } = useT();
   const line = tagline ?? t.tagline;
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/75 backdrop-blur-md supports-[backdrop-filter]:bg-white/60 dark:border-slate-800/80 dark:bg-slate-950/70 print:hidden">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <Link
-          href="/"
+          href="/app/"
           aria-label={homeLabel}
           className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
         >
