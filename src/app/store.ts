@@ -1,0 +1,123 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { generateDemoData } from "@/lib/demoData";
+
+/** All app data lives in the browser (localStorage). See ADR-7. */
+
+export type PartyKind = "company" | "person";
+
+export type Party = {
+  id: string;
+  kind: PartyKind;
+  name: string; // company name or legal full name
+  code: string; // tax ID (company) or personal number (person)
+  address: string;
+  phone: string;
+  email: string;
+  iban: string; // seller's bank account, printed so the client can pay
+  createdAt?: string; // YYYY-MM-DD first saved; missing on data saved before this field existed
+};
+
+export type Product = { id: string; name: string; unit: string; price: string; createdAt?: string };
+
+export type Line = { name: string; unit: string; qty: string; price: string };
+
+export type Invoice = {
+  number: string;
+  date: string; // YYYY-MM-DD
+  seller: Party;
+  buyer: Party;
+  lines: Line[];
+  totalTetri: number; // amount to pay, after discount
+  discountPct?: number; // 0/5/10/20; missing on invoices saved before discounts existed
+  subtotalTetri?: number; // sum of lines before discount
+  note: string;
+};
+
+export type Data = {
+  seller: Party | null;
+  customers: Party[];
+  products: Product[];
+  invoices: Invoice[];
+  counter: number; // last used invoice counter, never decreases
+};
+
+const KEY = "invoice-generator:v1";
+const EMPTY: Data = { seller: null, customers: [], products: [], invoices: [], counter: 0 };
+
+let cacheRaw: string | null = null;
+let cache: Data = EMPTY;
+const listeners = new Set<() => void>();
+
+function read(): Data {
+  const raw = localStorage.getItem(KEY);
+  if (raw !== cacheRaw) {
+    cacheRaw = raw;
+    try {
+      cache = raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY;
+    } catch {
+      cache = EMPTY;
+    }
+  }
+  return cache;
+}
+
+/**
+ * Keeps each item's createdAt across edits and stamps today on items that are new.
+ * Customers match by ID code, products by name (same keys the app de-duplicates by).
+ */
+function stampCreated<T extends { createdAt?: string }>(next: T[], prev: T[], key: (x: T) => string): T[] {
+  const before = new Map(prev.map((x) => [key(x), x]));
+  return next.map((x) => {
+    if (x.createdAt) return x;
+    const old = before.get(key(x));
+    if (old) return old.createdAt ? { ...x, createdAt: old.createdAt } : x; // pre-existing, date unknown
+    return { ...x, createdAt: todayIso() };
+  });
+}
+
+export function update(fn: (d: Data) => Data) {
+  const prev = read();
+  const next = fn(prev);
+  next.customers = stampCreated(next.customers, prev.customers, (c) => c.code);
+  next.products = stampCreated(next.products, prev.products, (p) => p.name);
+  localStorage.setItem(KEY, JSON.stringify(next));
+  listeners.forEach((l) => l());
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  window.addEventListener("storage", l); // other tabs
+  return () => {
+    listeners.delete(l);
+    window.removeEventListener("storage", l);
+  };
+}
+
+/** null during server render, data once in the browser. */
+export function useData(): Data | null {
+  return useSyncExternalStore(subscribe, read, () => null);
+}
+
+export const newId = () => crypto.randomUUID();
+
+export const emptyParty = (kind: PartyKind = "company"): Party => ({
+  id: newId(), kind, name: "", code: "", address: "", phone: "", email: "", iban: "",
+});
+
+export function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Replaces all saved data with the demo dataset (vegetable seller, this year).
+ * Asks first, because it overwrites the user's own data. Returns true if loaded.
+ */
+export function loadDemoData(confirmText: string): boolean {
+  if (!window.confirm(confirmText)) return false;
+  update(() => generateDemoData(todayIso()));
+  return true;
+}
+

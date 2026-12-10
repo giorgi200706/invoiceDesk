@@ -1,0 +1,64 @@
+/**
+ * Invoice math and numbering. Money is integer tetri (1 lari = 100 tetri),
+ * quantity is integer thousandths, so no float rounding reaches a total.
+ */
+
+import { parseAmount } from "./amountToGeorgianWords";
+
+const QTY_PATTERN = /^(\d{1,6})(?:[.,](\d{1,3}))?$/;
+
+/** "2", "1,5", "0.25" → thousandths (2000, 1500, 250). null if invalid or 0. */
+export function parseQuantity(input: string): number | null {
+  const m = QTY_PATTERN.exec(input.trim());
+  if (!m) return null;
+  const q = Number(m[1]) * 1000 + Number((m[2] ?? "0").padEnd(3, "0"));
+  return q > 0 ? q : null;
+}
+
+/** Price string → tetri, null if invalid or 0 (a line can't cost nothing). */
+export function priceToTetri(input: string): number | null {
+  const a = parseAmount(input);
+  const tetri = a ? a.lari * 100 + a.tetri : 0;
+  return tetri > 0 ? tetri : null;
+}
+
+/** Line total in tetri (rounded half up to the tetri). null if qty or price invalid. */
+export function lineTotalTetri(qty: string, price: string): number | null {
+  const q = parseQuantity(qty);
+  const p = priceToTetri(price);
+  if (q === null || p === null) return null;
+  return Math.floor((q * p + 500) / 1000);
+}
+
+/** 123456 → "1 234,56" (Georgian style: space thousands, comma decimals). */
+export function formatTetri(tetri: number): string {
+  const lari = Math.floor(tetri / 100)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return `${lari},${String(tetri % 100).padStart(2, "0")}`;
+}
+
+/** 123456 → "1234.56", input for amountToGeorgianWords. */
+export function tetriToAmountString(tetri: number): string {
+  return `${Math.floor(tetri / 100)}.${String(tetri % 100).padStart(2, "0")}`;
+}
+
+/** Date "2026-12-11" + running counter 7 → "20261211-7". Counter is global, never reused. */
+export function invoiceNumber(isoDate: string, counter: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || !Number.isInteger(counter) || counter < 1) {
+    throw new RangeError(`Bad invoice number input: ${isoDate}, ${counter}`);
+  }
+  return `${isoDate.replaceAll("-", "")}-${counter}`;
+}
+
+/** Discount choices offered on an invoice, in percent. 0 = none. */
+export const DISCOUNTS = [0, 5, 10, 20] as const;
+
+/** Discount in tetri, rounded half up to the tetri: 10% of 0,05 ₾ (5 tetri) → 1 tetri. */
+export function discountTetri(subtotalTetri: number, pct: number): number {
+  if (!Number.isInteger(subtotalTetri) || subtotalTetri < 0 || !(DISCOUNTS as readonly number[]).includes(pct)) {
+    throw new RangeError(`Bad discount input: ${subtotalTetri}, ${pct}%`);
+  }
+  return Math.floor((subtotalTetri * pct + 50) / 100);
+}
+

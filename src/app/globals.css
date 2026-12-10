@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f6f8fd;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+.dark {
+  --background: #070b16;
+  --foreground: #e8ecf5;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Intro animation */
+.kv-intro { animation: none; transition: opacity 0.35s ease; }
+.kv-intro-out { opacity: 0; pointer-events: none; }
+.kv-intro-mark { animation: kv-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.kv-intro-mark .kv-mark-check { stroke-dasharray: 1; stroke-dashoffset: 1; animation: kv-draw 0.45s ease-out 0.45s forwards; }
+.kv-intro-word { animation: kv-slide 0.5s ease-out 0.5s both; }
+@keyframes kv-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes kv-draw { to { stroke-dashoffset: 0; } }
+@keyframes kv-slide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ---- Invoice sheet (A4). Colors are variables; <html data-invoice-style> switches them for printing. ---- */
+.invoice-scroll { overflow-x: auto; }
+.invoice-sheet {
+  --inv-accent: #1d4ed8;
+  --inv-total: #1d4ed8;
+  --inv-head: linear-gradient(90deg, #2563eb, #7c3aed);
+  --inv-head-fg: #fff;
+  --inv-zebra: #f1f6ff;
+  --inv-line: #dbe4f5;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.12), 0 8px 28px rgb(15 23 42 / 0.1);
+  font-variant-numeric: tabular-nums;
+}
+.invoice-sheet[data-style="plain"],
+html[data-invoice-style="plain"] .invoice-sheet {
+  --inv-accent: #000;
+  --inv-total: #000;
+  --inv-head: none;
+  --inv-head-fg: #000;
+  --inv-zebra: transparent;
+  --inv-line: #bbb;
+}
+html[data-invoice-style="color"] .invoice-sheet {
+  --inv-accent: #1d4ed8;
+  --inv-total: #1d4ed8;
+  --inv-head: linear-gradient(90deg, #2563eb, #7c3aed);
+  --inv-head-fg: #fff;
+  --inv-zebra: #f1f6ff;
+  --inv-line: #dbe4f5;
+}
+.inv-thead { background: var(--inv-head); color: var(--inv-head-fg); }
+.invoice-sheet[data-style="plain"] .inv-thead,
+html[data-invoice-style="plain"] .inv-thead { border-bottom: 1.5px solid #000; }
+.inv-row:nth-child(even) { background: var(--inv-zebra); }
+.inv-stamp { filter: var(--inv-filter); }
+.invoice-sheet[data-style="plain"] .inv-stamp,
+html[data-invoice-style="plain"] .inv-stamp { filter: none; }
+
+@page { size: A4; margin: 0; }
+@media print {
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  .invoice-scroll { overflow: visible !important; }
+  .invoice-root { display: block !important; width: auto !important; margin: 0 !important; gap: 0 !important; }
+  .invoice-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+  }
+  .invoice-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .invoice-color, .invoice-color *, .invoice-sheet, .invoice-sheet * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

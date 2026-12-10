@@ -1,0 +1,576 @@
+"use client";
+
+import { useState } from "react";
+import { sanitizeAmountInput } from "@/lib/amountToGeorgianWords";
+import { DISCOUNTS, discountTetri, formatTetri, invoiceNumber, lineTotalTetri, priceToTetri } from "@/lib/invoice";
+import { type ValidationError, validateCode, validateEmail, validateIban, validateName, validatePhone } from "@/lib/validate";
+import { fmt } from "@/i18n";
+import { useT } from "@/i18n/LanguageProvider";
+import { TextArea, TextInput } from "./GeorgianMode";
+import { InvoiceView, printInvoice } from "./InvoiceView";
+import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
+import { Combobox } from "./Combobox";
+import { Dashboard } from "./Dashboard";
+import { DatePicker } from "./DatePicker";
+import { go, openInvoice, useRoute } from "./shell/nav";
+import { NumberInput } from "./NumberInput";
+import {
+  type Data,
+  type Invoice,
+  type Line,
+  type Party,
+  type Product,
+  emptyParty,
+  newId,
+  todayIso,
+  update,
+  useData,
+} from "./store";
+
+const input =
+  "w-full rounded border border-gray-300 bg-transparent px-2 py-1.5 text-sm dark:border-gray-600";
+const btn = "rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40";
+const btn2 = "rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-800";
+
+// Page titles (t.app.titles); navigation itself is the toolbar (shell/Toolbar.tsx), route state is the URL hash.
+
+export function InvoiceApp() {
+  const data = useData();
+  const { t, lang } = useT();
+  const { tab, invoice } = useRoute();
+  const [draftFrom, setDraftFrom] = useState<Invoice | null>(null);
+
+  if (!data) return null;
+
+  const viewing = invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
+  if (viewing) {
+    // Same print dialog for both: "print" = plain black & white, "PDF" = colored, branded.
+    const print = (style: "plain" | "color") => printInvoice(style, fmt(t.app.fileName, { n: viewing.number }));
+    return (
+      <main className="flex flex-col gap-4 p-4 print:p-0">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <button className={btn2} onClick={() => go("list")}>{t.app.back}</button>
+          <button className={btn2} onClick={() => print("plain")}>{t.app.print}</button>
+          <button className={btn} title={t.app.pdfHint} onClick={() => print("color")}>{t.app.savePdf}</button>
+          <span className="text-xs opacity-60">{t.app.printPlainHint}</span>
+        </div>
+        <InvoiceView inv={viewing} />
+      </main>
+    );
+  }
+
+  return (
+    <main className={`mx-auto flex w-full flex-col gap-6 px-4 py-8 ${tab === "dashboard" ? "max-w-6xl" : "max-w-4xl"}`}>
+      {/* The dashboard has its own gradient heading */}
+      {tab !== "dashboard" && <h1 className="text-2xl font-semibold tracking-tight">{t.app.titles[tab]}</h1>}
+      {tab === "dashboard" && <Dashboard data={data} locale={lang} t={t.dashboard} />}
+      {tab === "new" && (
+        <NewInvoice
+          key={draftFrom?.number ?? "blank"}
+          data={data}
+          from={draftFrom}
+          onSaved={(inv) => {
+            setDraftFrom(null);
+            openInvoice(inv.number);
+          }}
+          goMe={() => go("me")}
+        />
+      )}
+      {tab === "list" && (
+        <InvoiceList
+          data={data}
+          open={(inv) => openInvoice(inv.number)}
+          copy={(inv) => {
+            setDraftFrom(inv);
+            go("new");
+          }}
+        />
+      )}
+      {tab === "customers" && <Customers data={data} />}
+      {tab === "products" && <Products data={data} />}
+      {tab === "me" && <Me seller={data.seller} />}
+    </main>
+  );
+}
+
+/* ---------- party form (seller, customer) ---------- */
+
+function PartyFields({ p, set, withIban, showAll }: {
+  p: Party; set: (p: Party) => void; withIban?: boolean; showAll?: boolean;
+}) {
+  const { t } = useT();
+  const errors = partyErrors(p, withIban);
+  // Required-but-empty errors show only after a save attempt; format errors show as soon as something is typed.
+  const err = (k: keyof Party) => {
+    const key = errors[k];
+    return key && (showAll || String(p[k]).trim()) ? t.err[key] : "";
+  };
+  const fld = (k: keyof Party, label: string, extra?: React.InputHTMLAttributes<HTMLInputElement>) => {
+    const e = err(k);
+    // Only free text is converted; code, phone, e-mail and IBAN stay Latin/digits.
+    const Input = k === "name" || k === "address" ? TextInput : "input";
+    return (
+      <Field label={label} error={e}>
+        <Input
+          className={`${input} ${e ? "border-red-500 dark:border-red-500" : ""}`}
+          value={String(p[k])}
+          aria-invalid={!!e}
+          onChange={(ev) => set({ ...p, [k]: ev.target.value })}
+          {...extra}
+        />
+      </Field>
+    );
+  };
+  const company = p.kind === "company";
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <div className="flex gap-4 text-sm sm:col-span-2">
+        {(["company", "person"] as const).map((k) => (
+          <label key={k} className="flex items-center gap-1">
+            <input type="radio" checked={p.kind === k} onChange={() => set({ ...p, kind: k })} />
+            {k === "company" ? t.app.party.company : t.app.party.person}
+          </label>
+        ))}
+      </div>
+      {fld("name", company ? t.app.party.nameCompany : t.app.party.namePerson)}
+      {fld("code", company ? t.app.party.codeCompany : t.app.party.codePerson, { inputMode: "numeric" })}
+      {fld("address", t.app.party.address)}
+      {fld("phone", t.app.party.phone, { inputMode: "tel" })}
+      {fld("email", t.app.party.email, { type: "email" })}
+      {withIban && fld("iban", t.app.party.iban)}
+    </div>
+  );
+}
+
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+  return (
+    // No opacity here: it would trap the number pad / calendar popovers under later content.
+    <label className="flex flex-col gap-1 text-xs">
+      <span className="text-slate-600 dark:text-slate-300">{label}</span>
+      {children}
+      {error && <span className="text-red-600">{error}</span>}
+    </label>
+  );
+}
+
+function partyErrors(p: Party, withIban?: boolean): Partial<Record<keyof Party, Exclude<ValidationError, "">>> {
+  const e: Partial<Record<keyof Party, ValidationError>> = {
+    name: validateName(p.name),
+    code: validateCode(p.code, p.kind),
+    phone: validatePhone(p.phone),
+    email: validateEmail(p.email),
+    iban: withIban ? validateIban(p.iban) : "",
+  };
+  return Object.fromEntries(Object.entries(e).filter(([, v]) => v)) as Partial<Record<keyof Party, Exclude<ValidationError, "">>>;
+}
+
+const partyOk = (p: Party, withIban?: boolean) => Object.keys(partyErrors(p, withIban)).length === 0;
+
+/** Trims fields and stores IBAN as "GE29NB..." (uppercase, no spaces). */
+const cleanParty = (p: Party): Party => ({
+  ...p,
+  name: p.name.trim(), code: p.code.trim(), address: p.address.trim(), phone: p.phone.trim(),
+  email: p.email.trim(), iban: p.iban.replace(/\s/g, "").toUpperCase(),
+});
+
+/* ---------- my data ---------- */
+
+function Me({ seller }: { seller: Party | null }) {
+  const { t } = useT();
+  const [p, setP] = useState<Party>(seller ?? emptyParty());
+  const [saved, setSaved] = useState(false);
+  const [tried, setTried] = useState(false);
+  const save = () => {
+    setTried(true);
+    if (!partyOk(p, true)) return;
+    update((d) => ({ ...d, seller: cleanParty(p) }));
+    setSaved(true);
+  };
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold">{t.app.me.heading}</h2>
+      <PartyFields p={p} set={(x) => { setP(x); setSaved(false); }} withIban showAll={tried} />
+      <div className="flex items-center gap-3">
+        <button className={btn} onClick={save}>{t.app.save}</button>
+        {tried && !partyOk(p, true) && <span role="alert" className="text-sm text-red-600">{t.app.fixFields}</span>}
+        {saved && <span className="text-sm text-green-600">{t.app.saved}</span>}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- new invoice ---------- */
+
+const blankLine = (): Line => ({ name: "", unit: "", qty: "1", price: "" });
+
+/**
+ * Lines come only from the product list: name, unit and price are copied from the chosen
+ * product (a snapshot, so old invoices keep their prices). A copied invoice gets today's
+ * unit and price; a product that no longer exists leaves an empty line to pick again.
+ */
+const lineFromProducts = (l: Line, products: Product[]): Line => {
+  const p = products.find((x) => x.name === l.name);
+  return p ? { ...l, unit: p.unit, price: p.price } : { ...blankLine(), qty: l.qty };
+};
+
+function NewInvoice({ data, from, onSaved, goMe }: {
+  data: Data; from: Invoice | null; onSaved: (inv: Invoice) => void; goMe: () => void;
+}) {
+  const { t, lang } = useT();
+  const [date, setDate] = useState(todayIso);
+  const [buyer, setBuyer] = useState<Party>(from ? { ...from.buyer } : emptyParty());
+  const [lines, setLines] = useState<Line[]>(() =>
+    from ? from.lines.slice(0, MAX_INVOICE_LINES).map((l) => lineFromProducts(l, data.products)) : [blankLine()],
+  );
+  const [note, setNote] = useState(from?.note ?? "");
+  const [discountPct, setDiscountPct] = useState<number>(from?.discountPct ?? 0);
+  const [tried, setTried] = useState(false);
+
+  if (!data.seller) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p>{t.app.invoice.needSeller}</p>
+        <button className={btn} onClick={goMe}>{t.app.invoice.fillSeller}</button>
+      </div>
+    );
+  }
+
+  const totals = lines.map((l) => lineTotalTetri(l.qty, l.price));
+  const subtotal = totals.reduce<number>((s, t) => s + (t ?? 0), 0);
+  const discount = discountTetri(subtotal, discountPct);
+  const total = subtotal - discount;
+  const productOf = (l: Line) => data.products.find((p) => p.name === l.name) ?? null;
+  const linesOk = lines.every((l, i) => productOf(l) !== null && totals[i] !== null);
+  const ok = partyOk(buyer) && linesOk && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const nextNumber = invoiceNumber(date || todayIso(), data.counter + 1);
+
+  const setLine = (i: number, patch: Partial<Line>) =>
+    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  const pickedCustomer = data.customers.find((c) => c.id === buyer.id) ?? null;
+
+  const pickProduct = (i: number, p: Product | null) =>
+    setLine(i, p ? { name: p.name, unit: p.unit, price: p.price } : { name: "", unit: "", price: "" });
+
+  const save = () => {
+    setTried(true);
+    if (!ok) return;
+    const buyerClean = cleanParty(buyer);
+    let saved = null as Invoice | null;
+    update((d) => {
+      const counter = d.counter + 1;
+      const inv: Invoice = {
+        number: invoiceNumber(date, counter),
+        date,
+        seller: d.seller!,
+        buyer: buyerClean,
+        lines: lines.map((l) => ({ ...l, name: l.name.trim() })),
+        totalTetri: total,
+        subtotalTetri: subtotal,
+        discountPct,
+        note,
+      };
+      saved = inv;
+      // Remember the customer (by ID code) so it is never typed twice. Products are only
+      // picked from the list, so the list itself doesn't change here.
+      const customers = [...d.customers.filter((c) => c.code !== buyerClean.code), buyerClean];
+      return { ...d, counter, invoices: [inv, ...d.invoices], customers };
+    });
+    if (saved) onSaved(saved);
+  };
+
+  return (
+    <section className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end gap-4">
+        <Field label={t.app.invoice.date}>
+          <DatePicker className={input} value={date} onChange={setDate} aria-label={t.app.invoice.date} locale={lang} labels={t.datePicker} />
+        </Field>
+        <div className="text-sm">{t.app.invoice.number}: <b>{nextNumber}</b></div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-semibold">{t.app.invoice.buyer}</h2>
+          {data.customers.length > 0 && (
+            <div className="min-w-64 flex-1 sm:max-w-sm">
+              <Combobox
+                items={data.customers}
+                getKey={(c) => c.id}
+                fields={(c) => [c.name, c.code]}
+                value={pickedCustomer}
+                onSelect={(c) => setBuyer(c ? { ...c } : emptyParty())}
+                placeholder={t.app.invoice.searchCustomer}
+                aria-label={t.app.invoice.searchCustomerAria}
+                emptyText={t.combobox.empty}
+                clearLabel={t.combobox.clear}
+                className={input}
+              />
+            </div>
+          )}
+          <button className={btn2} onClick={() => setBuyer(emptyParty())}>{t.app.invoice.newCustomer}</button>
+        </div>
+        <PartyFields p={buyer} set={setBuyer} showAll={tried} />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{t.app.invoice.items}</h2>
+        {data.products.length === 0 && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-700 dark:bg-amber-950/40">
+            {t.app.invoice.noProducts}
+            <button className={btn2} onClick={() => go("products")}>{t.app.invoice.addProducts}</button>
+          </div>
+        )}
+        <div className="grid grid-cols-[1fr_4rem_5rem_6rem_6rem_2rem] gap-2 text-xs opacity-70">
+          <span>{t.app.invoice.colName}</span><span>{t.app.invoice.colUnit}</span><span>{t.app.invoice.colQty}</span><span>{t.app.invoice.colPrice}</span><span className="text-right">{t.app.invoice.colTotal}</span><span />
+        </div>
+        {lines.map((l, i) => (
+          <div key={i} className="grid grid-cols-[1fr_4rem_5rem_6rem_6rem_2rem] items-center gap-2">
+            <Combobox
+              items={data.products}
+              getKey={(p) => p.id}
+              fields={(p) => [p.name, `${p.price} ₾ / ${p.unit}`]}
+              value={productOf(l)}
+              onSelect={(p) => pickProduct(i, p)}
+              placeholder={t.app.invoice.productPlaceholder}
+              aria-label={fmt(t.app.invoice.lineAria, { n: i + 1 })}
+              emptyText={t.combobox.empty}
+              clearLabel={t.combobox.clear}
+              invalid={tried && !productOf(l)}
+              className={input}
+              footer={
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => go("products")}
+                  className="w-full px-3 py-2 text-left text-sm text-blue-600 hover:bg-slate-100 dark:text-blue-400 dark:hover:bg-slate-800"
+                >
+                  {t.app.invoice.newProductInList}
+                </button>
+              }
+            />
+            {/* Unit and price come from the product list and can't be typed here */}
+            <span className="truncate text-sm text-slate-600 dark:text-slate-300">{l.unit || "—"}</span>
+            <NumberInput className={input} decimals={3} value={l.qty} onChange={(e) => setLine(i, { qty: sanitizeAmountInput(e.target.value) })} />
+            <span className="text-right text-sm text-slate-600 dark:text-slate-300">{l.price ? formatTetri(priceToTetri(l.price) ?? 0) : "—"}</span>
+            <span className="text-right text-sm">{totals[i] === null ? "—" : formatTetri(totals[i]!)}</span>
+            <button aria-label={t.app.delete} className="opacity-50 hover:opacity-100" onClick={() => setLines((ls) => ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankLine()])}>✕</button>
+          </div>
+        ))}
+        {/* An invoice fits at most 2 A4 pages (ADR-14): no 26th line */}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            className={`${btn2} disabled:opacity-40`}
+            disabled={lines.length >= MAX_INVOICE_LINES}
+            onClick={() => setLines((ls) => (ls.length < MAX_INVOICE_LINES ? [...ls, blankLine()] : ls))}
+          >
+            {t.app.invoice.addLine}
+          </button>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {fmt(t.app.invoice.lineCount, { n: lines.length, max: MAX_INVOICE_LINES })}
+          </span>
+          {lines.length >= MAX_INVOICE_LINES && (
+            <span role="status" className="text-sm text-amber-700 dark:text-amber-400">
+              {fmt(t.app.invoice.invoiceFull, { max: MAX_INVOICE_LINES })}
+            </span>
+          )}
+        </div>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-1.5" role="radiogroup" aria-label={t.app.invoice.discount}>
+            <span className="text-xs text-slate-600 dark:text-slate-300">{t.app.invoice.discount}</span>
+            <div className="flex gap-1.5">
+              {DISCOUNTS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={discountPct === p}
+                  onClick={() => setDiscountPct(p)}
+                  className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
+                    discountPct === p
+                      ? "border-blue-600 bg-blue-600 text-white"
+                      : "border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {p === 0 ? t.app.invoice.discountNone : `${p}%`}
+                </button>
+              ))}
+            </div>
+          </div>
+          <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-right text-sm">
+            {discountPct > 0 && (
+              <>
+                <dt className="text-slate-600 dark:text-slate-300">{t.app.invoice.subtotal}</dt>
+                <dd>{formatTetri(subtotal)} ₾</dd>
+                <dt className="text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.discountRow, { pct: discountPct })}</dt>
+                <dd className="text-emerald-600 dark:text-emerald-400">−{formatTetri(discount)} ₾</dd>
+              </>
+            )}
+            <dt className="self-end font-semibold">{t.app.invoice.toPay}</dt>
+            <dd className="text-lg font-bold">{formatTetri(total)} ₾</dd>
+          </dl>
+        </div>
+      </div>
+
+      <Field label={t.app.invoice.note}>
+        <TextArea className={input} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+
+      <div className="flex items-center gap-3">
+        <button className={btn} onClick={save}>{t.app.invoice.saveAndView}</button>
+        {tried && !ok && (
+          <span role="alert" className="text-sm text-red-600">
+            {!partyOk(buyer) ? t.app.fixFields : t.app.invoice.pickAllLines}
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- invoice list with search & filters ---------- */
+
+function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => void; copy: (i: Invoice) => void }) {
+  const { t, lang } = useT();
+  const [q, setQ] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [min, setMin] = useState("");
+  const [max, setMax] = useState("");
+
+  const needle = q.trim().toLowerCase();
+  const minT = min ? priceToTetri(min) : null;
+  const maxT = max ? priceToTetri(max) : null;
+  const rows = data.invoices.filter((inv) =>
+    (!needle ||
+      [inv.number, inv.buyer.name, inv.buyer.code, ...inv.lines.map((l) => l.name)]
+        .some((s) => s.toLowerCase().includes(needle))) &&
+    (!from || inv.date >= from) &&
+    (!to || inv.date <= to) &&
+    (minT === null || inv.totalTetri >= minT) &&
+    (maxT === null || inv.totalTetri <= maxT),
+  );
+  const sum = rows.reduce((s, r) => s + r.totalTetri, 0);
+
+  const remove = (inv: Invoice) => {
+    if (confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) {
+      update((d) => ({ ...d, invoices: d.invoices.filter((x) => x.number !== inv.number) }));
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="grid gap-2 sm:grid-cols-5">
+        <Field label={t.app.list.search}>
+          <TextInput className={input} value={q} onChange={(e) => setQ(e.target.value)} />
+        </Field>
+        <Field label={t.app.list.dateFrom}><DatePicker className={input} clearable placeholder={t.app.list.any} max={to || undefined} value={from} onChange={setFrom} aria-label={t.app.list.dateFrom} locale={lang} labels={t.datePicker} /></Field>
+        <Field label={t.app.list.dateTo}><DatePicker className={input} clearable placeholder={t.app.list.any} min={from || undefined} value={to} onChange={setTo} aria-label={t.app.list.dateTo} locale={lang} labels={t.datePicker} /></Field>
+        <Field label={t.app.list.amountMin}><NumberInput className={input} value={min} onChange={(e) => setMin(sanitizeAmountInput(e.target.value))} /></Field>
+        <Field label={t.app.list.amountMax}><NumberInput className={input} value={max} onChange={(e) => setMax(sanitizeAmountInput(e.target.value))} /></Field>
+      </div>
+      <div className="text-sm opacity-70">{fmt(t.app.list.found, { n: rows.length, sum: formatTetri(sum) })}</div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-left opacity-70">
+            <th className="py-1">{t.app.list.colNumber}</th><th>{t.app.list.colDate}</th><th>{t.app.list.colBuyer}</th><th className="text-right">{t.app.list.colAmount}</th><th />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((inv) => (
+            <tr key={inv.number} className="border-b border-gray-200 dark:border-gray-800">
+              <td className="py-1.5"><button className="text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button></td>
+              <td>{inv.date.split("-").reverse().join(".")}</td>
+              <td>{inv.buyer.name} <span className="opacity-50">{inv.buyer.code}</span></td>
+              <td className="text-right">{formatTetri(inv.totalTetri)}</td>
+              <td className="space-x-2 text-right">
+                <button className="text-xs opacity-60 hover:opacity-100" onClick={() => copy(inv)}>{t.app.list.copyAsNew}</button>
+                <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => remove(inv)}>{t.app.delete}</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {data.invoices.length === 0 && <p className="text-sm opacity-60">{t.app.list.empty}</p>}
+    </section>
+  );
+}
+
+/* ---------- saved customers & products ---------- */
+
+function Customers({ data }: { data: Data }) {
+  const { t } = useT();
+  const [edit, setEdit] = useState<Party | null>(null);
+  const [tried, setTried] = useState(false);
+  const open = (p: Party | null) => { setEdit(p); setTried(false); };
+  const save = () => {
+    if (!edit) return;
+    setTried(true);
+    if (!partyOk(edit)) return;
+    const c = cleanParty(edit);
+    update((d) => ({ ...d, customers: [...d.customers.filter((x) => x.id !== c.id), c] }));
+    open(null);
+  };
+  return (
+    <section className="flex flex-col gap-4">
+      {edit ? (
+        <>
+          <PartyFields p={edit} set={setEdit} showAll={tried} />
+          <div className="flex items-center gap-2">
+            <button className={btn} onClick={save}>{t.app.save}</button>
+            <button className={btn2} onClick={() => open(null)}>{t.app.cancel}</button>
+            {tried && !partyOk(edit) && <span role="alert" className="text-sm text-red-600">{t.app.fixFields}</span>}
+          </div>
+        </>
+      ) : (
+        <button className={`${btn} self-start`} onClick={() => open(emptyParty())}>{t.app.invoice.newCustomer}</button>
+      )}
+      <ul className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
+        {data.customers.map((c) => (
+          <li key={c.id} className="flex items-center gap-3 py-2">
+            <span className="flex-1">{c.name} <span className="opacity-50">{c.code} {c.address}</span></span>
+            <button className="text-xs opacity-60 hover:opacity-100" onClick={() => open({ ...c })}>{t.app.edit}</button>
+            <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => update((d) => ({ ...d, customers: d.customers.filter((x) => x.id !== c.id) }))}>{t.app.delete}</button>
+          </li>
+        ))}
+      </ul>
+      {data.customers.length === 0 && <p className="text-sm opacity-60">{t.app.customers.empty}</p>}
+    </section>
+  );
+}
+
+function Products({ data }: { data: Data }) {
+  const { t } = useT();
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState("ც");
+  const [price, setPrice] = useState("");
+  const ok = name.trim() !== "" && priceToTetri(price) !== null;
+  const add = () => {
+    update((d) => ({
+      ...d,
+      products: [...d.products.filter((p) => p.name !== name.trim()), { id: newId(), name: name.trim(), unit, price }],
+    }));
+    setName("");
+    setPrice("");
+  };
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="grid grid-cols-[1fr_5rem_7rem_auto] items-end gap-2">
+        <Field label={t.app.products.name}><TextInput className={input} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label={t.app.products.unit}><TextInput className={input} value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
+        <Field label={t.app.products.price}><NumberInput className={input} value={price} onChange={(e) => setPrice(sanitizeAmountInput(e.target.value))} /></Field>
+        <button className={btn} disabled={!ok} onClick={add}>{t.app.products.add}</button>
+      </div>
+      <ul className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
+        {data.products.map((p) => (
+          <li key={p.id} className="flex items-center gap-3 py-2">
+            <span className="flex-1">{p.name}</span>
+            <span className="opacity-60">{p.unit}</span>
+            <span className="w-24 text-right">{p.price} ₾</span>
+            <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => update((d) => ({ ...d, products: d.products.filter((x) => x.id !== p.id) }))}>{t.app.delete}</button>
+          </li>
+        ))}
+      </ul>
+      {data.products.length === 0 && <p className="text-sm opacity-60">{t.app.products.empty}</p>}
+    </section>
+  );
+}

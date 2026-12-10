@@ -1,0 +1,64 @@
+# Decisions
+
+Format: `## ADR-N: title (YYYY-MM-DD)`, then decision and why. Newest last. Mark replaced ones "Superseded by ADR-N".
+
+## ADR-1: Next.js App Router (2026-12-11)
+Chosen by the user: the project will grow into a public product. App Router + TypeScript + Tailwind, default `create-next-app` setup.
+
+## ADR-2: Number-to-words in pure code, no library (2026-12-11)
+Georgian vigesimal rules are small and fully covered by unit tests; no dependency needed.
+
+## ADR-3: Tests run before every build and are shown in the UI (2026-12-11)
+User wants every build blocked by a red test and wants to see the results on a page. `prebuild` runs Vitest; cases are shared via `*.cases.ts` and rendered on `/tests`.
+
+## ADR-4: Amounts in words as "X ლარი და Y თეთრი" (2026-12-11)
+Prices have 2 decimals (tetri), entered with "." or ",". Parsed from the string into integer lari + tetri (no floats). Zero parts are omitted ("5" → "ხუთი ლარი", "0.50" → "ორმოცდაათი თეთრი"). Range 0.01–1000.00 for now, limited by the number function. Zero-part rule and minimum 0.01 superseded by ADR-7.
+
+## ADR-5: Claude works as dev manager and delegates to sub-agents (2026-12-11)
+User wants faster delivery and lower token spend. Claude decides per task whether to use sub-agents and picks the cheapest model/effort that does the job well (haiku for search/mechanical, sonnet for routine work, opus for hard judgment). Audits fan out to parallel agents by area. Rules live in the global `~/.claude/CLAUDE.md` (applies to all projects); project-specific audit areas in `CLAUDE.md` → "Working mode".
+
+## ADR-6: Decimal numbers in words as "X მთელი Y მეასედი" (2026-12-11)
+User checks externally produced JSON files of `{number, georgian}` (e.g. "935807,71") against our code on `/tests`. Those use the math-style decimal format, so a separate `decimalToGeorgianWords` was added (user's choice) instead of stretching the lari/tetri one. Conventions: fraction denominator by digit count (მეათედი/მეასედი/მეათასედი), zero fraction left out, 1000 = "ათასი", group nouns drop "ი" when more follows ("ათას რვაას"), 1 000 000 = "ერთი მილიონი". The user's first sample spelled "ოცდთ…" and "ათასი რვაას"; we treat "ოცდათ…" and "ათას რვაას" as correct.
+
+## ADR-7: Data in browser localStorage, no backend yet (2026-12-11)
+Prototype stage; user offered SQLite or browser storage. localStorage keeps it serverless and private per user. One JSON key (`invoice-generator:v1`). Downside: data stays in one browser; export/backup or a backend comes later.
+
+## ADR-8: Invoice number = `YYYYMMDD-N`, N a global running counter (2026-12-11)
+User wants unique numbers starting at 1, growing forever, with the issue date visible. N never resets or gets reused (deleting an invoice doesn't free it). Date part is the invoice date.
+
+## ADR-9: PDF via the browser's print dialog (2026-12-11)
+No PDF library: "Save as PDF" in the print dialog gives a vector PDF with correct Georgian text for free. Page title is set to the invoice number so the file gets that name.
+
+## ADR-10: Auto-remember customers and items (2026-12-11)
+User must never type the same data twice. Saving an invoice upserts the customer (by ID code) and each line item (by name, with unit and last price). Seller data is entered once in "my data".
+
+## ADR-11: Validate party fields before saving (2026-12-11)
+User requirement: wrong formats are never saved and the user is told what's wrong. Rules: tax ID 9 digits, personal number 11 digits, name required; optional email, phone (9–15 digits, optional +), IBAN (Georgian only: GE + 2 digits + 2 letters + 16 digits, mod-97 checksum). Format errors show while typing; "required" errors only after a save attempt. IBAN is stored uppercase without spaces.
+
+## ADR-7: Amounts always name both lari and tetri (2026-12-11)
+User's choice, matching their reference data: zero parts are written as "ნული", never dropped. "0.01" → "ნული ლარი და ერთი თეთრი", "5" → "ხუთი ლარი და ნული თეთრი". Applies everywhere `amountToGeorgianWords` is used (invoice included). Zero is a valid amount: "0" → "ნული ლარი და ნული თეთრი" (user, same day). Invoice line prices still must be above 0; `priceToTetri` enforces that, not the words function. `decimalToGeorgianWords` keeps leaving out a zero fraction (ADR-6).
+
+## ADR-8: Georgian typing switch and calculator pad (2026-12-11)
+User wants Georgian typing without a Georgian OS keyboard, and fast number entry without the keyboard. Typed Latin is converted live with the standard phonetic layout (1:1, so the caret doesn't jump), switch on by default. Number fields open a custom pad that also calculates ("25×17" → 425); own parser, no `eval`. Fields that must stay Latin/digits (e-mail, IBAN, code, phone) are not converted.
+
+## ADR-9: Navigation as left icon rail + phone bottom bar + ⌘K palette (2026-12-11)
+User asked for a "command action center" toolbar with icon tooltips and asked for advice; chose Claude's recommendation. Desktop: vertical rail on the left (wide screens have spare width; the top is taken by the brand header and switches; familiar from Linear/Notion/Slack). Phones: bottom bar with icon + label (no hover on touch, thumb reach), raised "+" for the main action. New invoice is always the most prominent item. ⌘K/Ctrl+K palette for fast actions and search; single-key shortcuts (N, D, I, C, P). Route state lives in the URL hash so back/forward works without splitting the app into many routes yet.
+
+## ADR-10: Customers and products remember when they were added (2026-12-11)
+Needed for "new clients / new products over time" on the dashboard. `store.update` stamps `createdAt` on new items and keeps it on edits (customers keyed by code, products by name), so no screen has to remember to do it. Older items have no date; the dashboard falls back to the first invoice that used them.
+
+## ADR-11: Popovers and opacity (2026-12-11)
+Field labels must not use `opacity-*`: opacity creates a stacking context that trapped the number pad and calendar under later content. Use a muted text color instead.
+
+## ADR-12: Invoice lines only from the product list; discounts (2026-12-11)
+User rule: a product that isn't in the list can't be put on an invoice, and name/price can't be typed on the invoice. Lines are picked with autocomplete; unit and price are copied from the product (snapshot, so old invoices keep their prices; a copied invoice takes today's price). Saving an invoice no longer adds products. Clients can still be typed as new (only products are restricted). Discount: one per invoice, 5/10/20%, applied to the subtotal; invoices from before keep working (no `discountPct` = none).
+
+## ADR-13: Demo data is generated, deterministic, and replaces data only after a confirm (2026-12-11)
+User wants realistic test data with patterns to grow analytics on. Generated in code with a seeded PRNG (stable for tests), not a static JSON file, so it always lands in the current year.
+
+## ADR-14: Invoice sheet is fixed A4, max 2 pages / 40 lines; PDF in color, print plain (2026-12-11)
+User wants a stable, recognisable invoice. One page = always 10 line slots (empty slots drawn) so nothing jumps; 11–40 lines → 2 pages (22 + 18 slots, measured to fit totals, note and signatures), never more. Adding a 41st line is refused with a message to start a new invoice. Signatures sit at the bottom of the last page. Seller side gets a visual stamp and a handwritten-style signature plus a document code (hash of the invoice content); it is a visual, not a legally valid e-signature, and the sheet must not claim it is. Kvitari brand on every page (header mark + footer). Print and PDF both use the browser print dialog, so the buttons pick the style first: "PDF" = colored/branded (zebra rows, print-color-adjust exact), "ბეჭდვა" = plain black and white to save ink. The printed sheet stays Georgian in every UI language.
+
+## ADR-15: Three UI languages without an i18n library (2026-12-11)
+Plain typed dictionaries (`dict.ka.ts` as source, en/ru typed `typeof ka` so a missing key fails the build), plural forms inline as `"a|b|c"`. Language saved in localStorage; server renders Georgian first. Kept Georgian on purpose: the printed invoice (legal document for Georgian clients), amount in words, the `/tests` tools, user data.
+
