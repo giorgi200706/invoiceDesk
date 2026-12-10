@@ -96,3 +96,7 @@ html[data-invoice-style="plain"] .inv-stamp { filter: none; }
 .sheet-box { --w: 300px; --s: 0.378; width: var(--w); aspect-ratio: 210 / 297; position: relative; overflow: hidden; border-radius: 6px; }
 .sheet-box > .sheet-inner { position: absolute; top: 0; left: 0; width: 210mm; transform-origin: top left; transform: scale(var(--s)); }
 @media (min-width: 640px) { .sheet-box { --w: 380px; --s: 0.4788; } }
+
+/* Landing picture: no ink-texture filter on the stamp. At this size it is invisible,
+   but drawing it cost ~4 s of main-thread time on phones (Lighthouse, Dec 2026). */
+.sheet-box .inv-stamp { filter: none; }

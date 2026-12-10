@@ -15,6 +15,7 @@
 - Set up git (folder is not a repository yet; ask the user before creating a remote).
 
 ## Done
+- Live on GitHub Pages; landing pages ka/en/ru with SEO; rename to Invoice Desk; installable PWA (offline); Lighthouse fixes (stamp filter off on landing picture, toggle contrast).
 - ka/en/ru UI language switch; A4 invoice (10 / 22+18 slots, max 40), stamp, signature, document code, PDF color vs plain print.
 - 2026-12-11: Project setup, AI docs, number 1–1000 → Georgian words page.
 - 2026-12-11: 36 + 5 test cases, run before every build and shown on `/tests`.

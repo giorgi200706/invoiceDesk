@@ -62,7 +62,7 @@ export function GeorgianToggle({ className = "" }: { className?: string }) {
       onClick={() => setGeorgian(!georgian)}
       className={`inline-flex h-9 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
         georgian
-          ? "border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500"
+          ? "border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-600"
           : "border-gray-300 bg-white text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
       } ${className}`}
     >
