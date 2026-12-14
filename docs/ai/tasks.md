@@ -3,6 +3,7 @@
 ## Now
 
 ## Next
+- Portfolio plan (in order): polished English landing → backup export/import + edit invoice → AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → Playwright e2e + custom domain → real users.
 - User feedback on the invoice prototype.
 
 ## Backlog
@@ -12,9 +13,9 @@
 - Edit a saved invoice; logo on the invoice.
 - Direct PDF download/email send (now: print dialog).
 - Georgian web font: Geist has no Georgian glyphs, so Georgian text uses the system fallback font.
-- Set up git (folder is not a repository yet; ask the user before creating a remote).
 
 ## Done
+- 2026-12-14: Portfolio README (screenshots in `docs/screenshots/`, badges, AI story); "Try the demo" button on landing pages.
 - Live on GitHub Pages; landing pages ka/en/ru with SEO; rename to Invoice Desk; installable PWA (offline); Lighthouse fixes (stamp filter off on landing picture, toggle contrast).
 - ka/en/ru UI language switch; A4 invoice (10 / 22+18 slots, max 40), stamp, signature, document code, PDF color vs plain print.
 - 2026-12-11: Project setup, AI docs, number 1–1000 → Georgian words page.

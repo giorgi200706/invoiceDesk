@@ -6,7 +6,7 @@ export type Copy = {
   metaDescription: string;
   appDescription: string;
   nav: { language: string; theme: string; openApp: string; skip: string };
-  hero: { h1: string; sub: string; cta: string; secondary: string; note: string; sheetAlt: string };
+  hero: { h1: string; sub: string; cta: string; demo: string; secondary: string; note: string; sheetAlt: string };
   featuresTitle: string;
   features: { icon: string; title: string; text: string }[];
   howTitle: string;
@@ -28,6 +28,7 @@ const ka: Copy = {
     h1: "ინვოისის გენერატორი — ინვოისი ერთ წუთში",
     sub: "შეავსეთ მყიდველი და პროდუქცია, ჯამი კი თავისით ჩაიწერება სიტყვებითაც. შეინახეთ PDF-ად ან დაბეჭდეთ A4 ფორმატში. უფასოდ, რეგისტრაციის გარეშე.",
     cta: "ინვოისის შექმნა",
+    demo: "დემოს ნახვა",
     secondary: "თანხა სიტყვებით",
     note: "უფასო · რეგისტრაციის გარეშე · მონაცემები რჩება თქვენს მოწყობილობაზე",
     sheetAlt: "ინვოისის ნიმუში",
@@ -78,6 +79,7 @@ const en: Copy = {
     h1: "Free invoice generator for Georgia",
     sub: "Pick the buyer, add your items, and the total is also written out in Georgian words. Save as PDF or print on A4. Free, no sign-up.",
     cta: "Create an invoice",
+    demo: "Try the demo",
     secondary: "Amount in words",
     note: "Free · no sign-up · your data stays on your device",
     sheetAlt: "Sample invoice",
@@ -128,6 +130,7 @@ const ru: Copy = {
     h1: "Генератор счетов-фактур (инвойсов) для Грузии",
     sub: "Выберите покупателя, добавьте товары, и итог сам запишется прописью на грузинском. Сохраните в PDF или распечатайте на A4. Бесплатно и без регистрации.",
     cta: "Создать инвойс",
+    demo: "Посмотреть демо",
     secondary: "Сумма прописью",
     note: "Бесплатно · без регистрации · данные остаются на вашем устройстве",
     sheetAlt: "Образец инвойса",

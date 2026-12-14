@@ -121,3 +121,21 @@ export function loadDemoData(confirmText: string): boolean {
   return true;
 }
 
+/**
+ * `/app/?demo=1` (the landing page's "Try the demo" link): loads the demo dataset
+ * so a first-time visitor sees a filled dashboard. Empty data loads without asking;
+ * existing data is only replaced after a confirm. Removes the flag from the URL
+ * so a reload doesn't ask again. Returns true if demo data was loaded.
+ */
+export function loadDemoFromUrl(confirmText: string): boolean {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("demo") !== "1") return false;
+  url.searchParams.delete("demo");
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  const d = read();
+  const empty = !d.seller && !d.customers.length && !d.products.length && !d.invoices.length;
+  if (!empty && !window.confirm(confirmText)) return false;
+  update(() => generateDemoData(todayIso()));
+  return true;
+}
+

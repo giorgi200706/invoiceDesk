@@ -3,6 +3,9 @@
 ## Vision
 Fast, simple invoice generator. A contractor fills in the work done and gets a ready invoice to print or send as PDF to the client who pays them.
 
+## Portfolio goal
+The user will send this project to recruiters/HR as a showcase of building a real product with AI. It must look and work like a polished product, and the repo must be presentable (README, case study, quality signals).
+
 ## Target users
 Contractors and freelancers (Georgia first) who must give clients paperwork for payments. Public website.
 

@@ -14,6 +14,7 @@ const container = "mx-auto w-full max-w-6xl px-4 sm:px-6";
 export function LandingPage({ lang }: { lang: Locale }) {
   const c = COPY[lang];
   const appHref = href(`/app/?lang=${lang}#new`);
+  const demoHref = href(`/app/?lang=${lang}&demo=1#dashboard`);
   const wordsHref = href("/words/");
   const langLinks = LOCALES.map((l) => ({ lang: l, label: LANG_NAMES[l], href: href(LANDING_PATH[l]) }));
 
@@ -90,6 +91,12 @@ export function LandingPage({ lang }: { lang: Locale }) {
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <a href={appHref} className={`${cta} bg-gradient-to-r from-blue-700 to-violet-700 text-white shadow-lg shadow-blue-700/25 hover:from-blue-800 hover:to-violet-800`}>
                   {c.hero.cta}
+                </a>
+                <a
+                  href={demoHref}
+                  className={`${cta} border border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100 dark:hover:bg-blue-900`}
+                >
+                  {c.hero.demo}
                 </a>
                 <a
                   href={wordsHref}
