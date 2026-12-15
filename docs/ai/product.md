@@ -21,6 +21,7 @@ Prototype, data stays in the browser: seller profile (company or individual), sa
 - Name: Invoice Desk (Latin letters in every language). Tagline: "Invoices in a minute".
 - Branding on every page (header with logo; logo goes to the landing page). Short startup animation once per session (skipped with reduced motion).
 - Light/dark switch, easy to reach.
+- Must work on phones: nothing may scroll sideways.
 - UI languages: English (main), Georgian, Russian, with a switch. Printed invoice and amount in words stay Georgian.
 - Inputs: Georgian typing switch (ქა/EN), number pad with calculator, calendar date picker. Buttons that need explaining get a hover hint.
 - Navigation: left icon rail with tooltips (desktop), bottom bar (phones), ⌘K command palette.

@@ -44,6 +44,7 @@ export const ru: typeof ka = {
     saved: "Сохранено",
     cancel: "Отмена",
     delete: "Удалить",
+    confirmDeleteItem: "Удалить «{name}»? Сохранённые счета не изменятся.",
     edit: "Изменить",
     fixFields: "Исправьте поля, отмеченные красным.",
     party: {
@@ -99,6 +100,7 @@ export const ru: typeof ka = {
     list: {
       search: "Поиск (номер, клиент, код, товар)",
       sortHint: "Нажмите для сортировки; ещё раз — в обратном порядке",
+      sortBy: "Сортировка:",
       dateFrom: "Дата с",
       dateTo: "Дата по",
       any: "Любая",

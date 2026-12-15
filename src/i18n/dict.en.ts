@@ -44,6 +44,7 @@ export const en: typeof ka = {
     saved: "Saved",
     cancel: "Cancel",
     delete: "Delete",
+    confirmDeleteItem: "Delete “{name}”? Saved invoices are not affected.",
     edit: "Edit",
     fixFields: "Fix the fields marked in red.",
     party: {
@@ -99,6 +100,7 @@ export const en: typeof ka = {
     list: {
       search: "Search (number, customer, code, product)",
       sortHint: "Click to sort; click again to reverse",
+      sortBy: "Sort:",
       dateFrom: "Date from",
       dateTo: "Date to",
       any: "Any",

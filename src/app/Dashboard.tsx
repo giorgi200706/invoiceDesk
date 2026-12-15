@@ -160,7 +160,7 @@ const compact = (tetri: number) => {
 
 function Card({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${className}`}>
+    <section className={`min-w-0 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${className}`}>
       <h2 className="mb-3 text-sm font-semibold text-zinc-800 dark:text-zinc-100">{title}</h2>
       {children}
     </section>
@@ -210,13 +210,13 @@ function TreeRows({ nodes, f, defaultOpen }: { nodes: TreeNode[]; f: Fmt; defaul
           : null;
         const row = (
           <>
-            <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-zinc-800 dark:text-zinc-100">
+            <span className="flex flex-1 items-center gap-1.5 text-sm text-zinc-800 sm:min-w-0 dark:text-zinc-100">
               {n.children.length > 0 ? <span className="inline-block w-3 text-zinc-400 transition-transform group-open:rotate-90" aria-hidden>▸</span> : <span className="inline-block w-3" />}
-              <span className="truncate">{nodeLabel(n, f)}</span>
+              <span className="sm:truncate">{nodeLabel(n, f)}</span>
               {mark}
             </span>
             <span className="text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-50">{money(n.totalTetri)}</span>
-            <span className="w-16 text-right text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{fill(f.t.invoicesCount, { n: n.count })}</span>
+            <span className="hidden w-16 text-right text-xs tabular-nums text-zinc-500 sm:inline dark:text-zinc-400">{fill(f.t.invoicesCount, { n: n.count })}</span>
             <div className="w-full pl-[18px]"><ShareBar ratio={n.totalTetri / max} className={i === best ? "bg-emerald-500" : i === worst ? "bg-amber-500" : "bg-blue-500 dark:bg-blue-400"} /></div>
           </>
         );

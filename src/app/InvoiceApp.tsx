@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sanitizeAmountInput } from "@/lib/amountToGeorgianWords";
 import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, priceToTetri } from "@/lib/invoice";
 import { type ValidationError, validateCode, validateEmail, validateIban, validateName, validatePhone } from "@/lib/validate";
@@ -95,6 +95,25 @@ function PriceChanges({ inv, products }: { inv: Invoice; products: Product[] }) 
   );
 }
 
+/** A4 is ~794px wide: on narrower screens shrink the sheet (CSS zoom) so the page never scrolls sideways. Print stays 1:1 (globals.css). */
+const A4_PX = (210 / 25.4) * 96;
+function FitToWidth({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setScale(Math.min(1, e.contentRect.width / A4_PX)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="invoice-fit min-w-0" style={{ "--fit": scale } as React.CSSProperties}>
+      {children}
+    </div>
+  );
+}
+
 export function InvoiceApp() {
   useEffect(() => {
     if (syncDemoFromUrl() && !location.hash) go("dashboard");
@@ -112,7 +131,9 @@ export function InvoiceApp() {
       <main className="flex flex-col gap-4 p-4 print:p-0">
         <PrintActions fileName={fmt(t.app.fileName, { n: viewing.number })} />
         <PriceChanges inv={viewing} products={data.products} />
-        <InvoiceView inv={viewing} />
+        <FitToWidth>
+          <InvoiceView inv={viewing} />
+        </FitToWidth>
       </main>
     );
   }
@@ -392,11 +413,13 @@ function NewInvoice({ data, from, onSaved, goMe }: {
             <button className={btn2} onClick={() => go("products")}>{t.app.invoice.addProducts}</button>
           </div>
         )}
-        <div className="grid grid-cols-[1fr_4rem_5rem_6rem_6rem_2rem] gap-2 text-xs opacity-70">
+        <div className="hidden grid-cols-[1fr_4rem_5rem_6rem_6rem_2rem] gap-2 text-xs opacity-70 sm:grid">
           <span>{t.app.invoice.colName}</span><span>{t.app.invoice.colUnit}</span><span>{t.app.invoice.colQty}</span><span>{t.app.invoice.colPrice}</span><span className="text-right">{t.app.invoice.colTotal}</span><span />
         </div>
         {lines.map((l, i) => (
-          <div key={i} className="grid grid-cols-[1fr_4rem_5rem_6rem_6rem_2rem] items-center gap-2">
+          // Phones: product + ✕ on the first row, unit · qty · price · total on the second.
+          <div key={i} className="grid grid-cols-[3rem_5rem_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-x-2 gap-y-1.5 border-b border-slate-200 pb-2 sm:grid-cols-[minmax(0,1fr)_4rem_5rem_6rem_6rem_2rem] sm:gap-2 sm:border-0 sm:pb-0 dark:border-slate-800">
+            <div className="col-span-4 min-w-0 sm:col-span-1">
             <Combobox
               items={data.products}
               getKey={(p) => p.id}
@@ -420,12 +443,13 @@ function NewInvoice({ data, from, onSaved, goMe }: {
                 </button>
               }
             />
+            </div>
+            <button aria-label={t.app.delete} className="justify-self-end opacity-50 hover:opacity-100 sm:order-last sm:justify-self-auto" onClick={() => setLines((ls) => ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankLine()])}>✕</button>
             {/* Unit and price come from the product list and can't be typed here */}
             <span className="truncate text-sm text-slate-600 dark:text-slate-300">{l.unit || "—"}</span>
             <NumberInput className={input} decimals={3} value={l.qty} onChange={(e) => setLine(i, { qty: sanitizeAmountInput(e.target.value) })} />
-            <span className="text-right text-sm text-slate-600 dark:text-slate-300">{l.price ? formatTetri(priceToTetri(l.price) ?? 0) : "—"}</span>
-            <span className="text-right text-sm">{totals[i] === null ? "—" : formatTetri(totals[i]!)}</span>
-            <button aria-label={t.app.delete} className="opacity-50 hover:opacity-100" onClick={() => setLines((ls) => ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankLine()])}>✕</button>
+            <span className="truncate text-right text-sm text-slate-600 dark:text-slate-300"><span className="sm:hidden" aria-hidden="true">× </span>{l.price ? formatTetri(priceToTetri(l.price) ?? 0) : "—"}</span>
+            <span className="col-span-2 truncate text-right text-sm sm:col-span-1"><span className="sm:hidden" aria-hidden="true">= </span>{totals[i] === null ? "—" : formatTetri(totals[i]!)}</span>
           </div>
         ))}
         {/* An invoice fits at most 2 A4 pages (ADR-14): no 41st line */}
@@ -473,11 +497,11 @@ function NewInvoice({ data, from, onSaved, goMe }: {
                 );
               })}
             </div>
-            <div className="flex flex-wrap items-end gap-3">
+            <div className="grid grid-cols-2 items-end gap-3 sm:flex">
               <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300">
                 {t.app.invoice.discountCustom}
                 <input
-                  className={`${input} w-24`}
+                  className={`${input} sm:w-24`}
                   inputMode="decimal"
                   value={discMode === "pct" ? pctText : ""}
                   placeholder={discMode === "total" && discount ? formatPct(discountPct) : "0"}
@@ -491,7 +515,7 @@ function NewInvoice({ data, from, onSaved, goMe }: {
               <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300">
                 {t.app.invoice.agreedTotal}
                 <input
-                  className={`${input} w-32`}
+                  className={`${input} sm:w-32`}
                   inputMode="decimal"
                   value={discMode === "total" ? totalText : ""}
                   placeholder={formatTetri(total)}
@@ -571,10 +595,10 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
   );
   const sum = rows.reduce((s, r) => s + r.totalTetri, 0);
   // Click a column: newest / biggest first; click again to flip.
-  const sortHeader = (by: "date" | "amount", label: string, right = false) => {
+  const ariaSort = (by: "date" | "amount") => (sort.by === by ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
+  const sortButton = (by: "date" | "amount", label: string) => {
     const on = sort.by === by;
     return (
-      <th className={right ? "text-right" : undefined} aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
         <button
           type="button"
           className={`inline-flex items-center gap-1 hover:opacity-100 ${on ? "font-semibold opacity-100" : ""}`}
@@ -584,7 +608,6 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
           {label}
           <span aria-hidden="true" className={on ? "" : "opacity-40"}>{on && sort.dir === "asc" ? "↑" : "↓"}</span>
         </button>
-      </th>
     );
   };
 
@@ -596,20 +619,50 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="grid gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="col-span-2 sm:col-span-1">
         <Field label={t.app.list.search}>
           <TextInput className={input} value={q} onChange={(e) => setQ(e.target.value)} />
         </Field>
+        </div>
         <Field label={t.app.list.dateFrom}><DatePicker className={input} clearable placeholder={t.app.list.any} max={to || undefined} value={from} onChange={setFrom} aria-label={t.app.list.dateFrom} locale={lang} labels={t.datePicker} /></Field>
         <Field label={t.app.list.dateTo}><DatePicker className={input} clearable placeholder={t.app.list.any} min={from || undefined} value={to} onChange={setTo} aria-label={t.app.list.dateTo} locale={lang} labels={t.datePicker} /></Field>
         <Field label={t.app.list.amountMin}><NumberInput className={input} value={min} onChange={(e) => setMin(sanitizeAmountInput(e.target.value))} /></Field>
         <Field label={t.app.list.amountMax}><NumberInput className={input} value={max} onChange={(e) => setMax(sanitizeAmountInput(e.target.value))} /></Field>
       </div>
       <div className="text-sm opacity-70">{fmt(t.app.list.found, { n: rows.length, sum: formatTetri(sum) })}</div>
-      <table className="w-full text-sm">
+      {/* Phones: one card per invoice and sort buttons; the table needs more width than a phone has. */}
+      <div className="flex items-center gap-3 text-sm sm:hidden">
+        <span className="opacity-70">{t.app.list.sortBy}</span>
+        {sortButton("date", t.app.list.colDate)}
+        {sortButton("amount", t.app.list.colAmount)}
+      </div>
+      <ul className="divide-y divide-gray-200 text-sm sm:hidden dark:divide-gray-800">
+        {rows.map((inv) => (
+          <li key={inv.number} className="flex flex-col gap-1 py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <button className="font-medium text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button>
+              <span className="font-semibold tabular-nums">{formatTetri(inv.totalTetri)} ₾</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 text-slate-600 dark:text-slate-300">
+              <span className="min-w-0 truncate">{inv.buyer.name}</span>
+              <span className="shrink-0 text-xs tabular-nums">{inv.date.split("-").reverse().join(".")}</span>
+            </div>
+            <div className="flex justify-end gap-4 pt-1">
+              <button className="text-xs opacity-70 hover:opacity-100" onClick={() => copy(inv)}>{t.app.list.copyAsNew}</button>
+              <button className="text-xs text-red-600 opacity-70 hover:opacity-100" onClick={() => remove(inv)}>{t.app.delete}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full text-sm sm:table">
         <thead>
           <tr className="border-b text-left opacity-70">
-            <th className="py-1">{t.app.list.colNumber}</th>{sortHeader("date", t.app.list.colDate)}<th>{t.app.list.colBuyer}</th>{sortHeader("amount", t.app.list.colAmount, true)}<th />
+            <th className="py-1">{t.app.list.colNumber}</th>
+            <th aria-sort={ariaSort("date")}>{sortButton("date", t.app.list.colDate)}</th>
+            <th>{t.app.list.colBuyer}</th>
+            <th className="text-right" aria-sort={ariaSort("amount")}>{sortButton("amount", t.app.list.colAmount)}</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -678,7 +731,7 @@ function Customers({ data }: { data: Data }) {
           <li key={c.id} className="flex items-center gap-3 py-2">
             <span className="flex-1">{c.name} <span className="opacity-50">{c.code} {c.address}</span></span>
             <button className="text-xs opacity-60 hover:opacity-100" onClick={() => open({ ...c })}>{t.app.edit}</button>
-            <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => update((d) => ({ ...d, customers: d.customers.filter((x) => x.id !== c.id) }))}>{t.app.delete}</button>
+            <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => { if (confirm(fmt(t.app.confirmDeleteItem, { name: c.name }))) update((d) => ({ ...d, customers: d.customers.filter((x) => x.id !== c.id) })); }}>{t.app.delete}</button>
           </li>
         ))}
       </ul>
@@ -714,7 +767,7 @@ function Products({ data }: { data: Data }) {
   };
   return (
     <section className="flex flex-col gap-4">
-      <div className="grid grid-cols-[1fr_5rem_7rem_auto] items-end gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_5rem] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_auto]">
         <Field label={t.app.products.name}><TextInput className={input} value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label={t.app.products.unit}><TextInput className={input} value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
         <Field label={t.app.products.price}><NumberInput className={input} value={price} onChange={(e) => setPrice(sanitizeAmountInput(e.target.value))} /></Field>
@@ -729,34 +782,38 @@ function Products({ data }: { data: Data }) {
       )}
       <ul className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
         {shown.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 py-2">
-            <span className="flex-1">{p.name}</span>
+          // Phones: name · unit · price on one line, the buttons on the next.
+          <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <span className="min-w-0 flex-1 break-words">{p.name}</span>
             <span className="opacity-60">{p.unit}</span>
             {editing?.id === p.id ? (
-              <>
-                <NumberInput
-                  className={`${input} w-24 text-right`}
-                  autoFocus
-                  onFocus={(e) => e.currentTarget.select()}
-                  aria-label={`${t.app.products.price}: ${p.name}`}
-                  aria-invalid={!editOk}
-                  value={editing.price}
-                  onChange={(e) => setEditing({ id: p.id, price: sanitizeAmountInput(e.target.value) })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") saveEdit();
-                    if (e.key === "Escape") setEditing(null);
-                  }}
-                />
-                <button className="text-xs font-medium text-blue-600 disabled:opacity-40" disabled={!editOk} onClick={saveEdit}>{t.app.save}</button>
-                <button className="text-xs opacity-60 hover:opacity-100" onClick={() => setEditing(null)}>{t.app.cancel}</button>
-              </>
+              <NumberInput
+                className={`${input} w-24 text-right`}
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label={`${t.app.products.price}: ${p.name}`}
+                aria-invalid={!editOk}
+                value={editing.price}
+                onChange={(e) => setEditing({ id: p.id, price: sanitizeAmountInput(e.target.value) })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveEdit();
+                  if (e.key === "Escape") setEditing(null);
+                }}
+              />
             ) : (
-              <>
-                <span className="w-24 text-right">{p.price} ₾</span>
-                <button className="text-xs text-blue-600 opacity-70 hover:opacity-100" aria-label={`${t.app.products.editPrice}: ${p.name}`} onClick={() => setEditing({ id: p.id, price: p.price })}>{t.app.products.editPrice}</button>
-              </>
+              <span className="w-20 text-right tabular-nums">{formatTetri(priceToTetri(p.price) ?? 0)} ₾</span>
             )}
-            <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => update((d) => ({ ...d, products: d.products.filter((x) => x.id !== p.id) }))}>{t.app.delete}</button>
+            <div className="flex basis-full justify-end gap-4 sm:basis-auto sm:gap-3">
+              {editing?.id === p.id ? (
+                <>
+                  <button className="text-xs font-medium text-blue-600 disabled:opacity-40" disabled={!editOk} onClick={saveEdit}>{t.app.save}</button>
+                  <button className="text-xs opacity-60 hover:opacity-100" onClick={() => setEditing(null)}>{t.app.cancel}</button>
+                </>
+              ) : (
+                <button className="text-xs text-blue-600 opacity-70 hover:opacity-100" aria-label={`${t.app.products.editPrice}: ${p.name}`} onClick={() => setEditing({ id: p.id, price: p.price })}>{t.app.products.editPrice}</button>
+              )}
+              <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => { if (confirm(fmt(t.app.confirmDeleteItem, { name: p.name }))) update((d) => ({ ...d, products: d.products.filter((x) => x.id !== p.id) })); }}>{t.app.delete}</button>
+            </div>
           </li>
         ))}
       </ul>

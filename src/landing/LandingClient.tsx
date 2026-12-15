@@ -53,14 +53,17 @@ export function LangLinks({ links, current, label }: { links: LangLink[]; curren
               lang={l.lang}
               hrefLang={l.lang}
               aria-current={l.lang === current ? "page" : undefined}
+              aria-label={l.label}
+              title={l.label}
               onClick={() => save(LANG_KEY, l.lang)}
-              className={`inline-flex min-h-8 items-center rounded-md px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+              className={`inline-flex min-h-8 items-center rounded-md px-2 font-medium tracking-wide focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 l.lang === current
                   ? "bg-blue-50 font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200"
                   : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
               }`}
             >
-              {l.label}
+              {/* Short code keeps the header uncrowded; the full name is the accessible name and tooltip. */}
+              {l.lang.toUpperCase()}
             </a>
           </li>
         ))}
