@@ -23,7 +23,10 @@ type Ctx = { georgian: boolean; setGeorgian: (v: boolean) => void };
 const GeorgianModeContext = createContext<Ctx>({ georgian: true, setGeorgian: () => {} });
 
 export function GeorgianModeProvider({ children }: { children: ReactNode }) {
-  const [georgian, setGeorgianState] = useState(true);
+  // Not chosen yet → on only when the UI is Georgian, so English/Russian typing is never converted by surprise.
+  const { lang } = useT();
+  const [saved, setGeorgianState] = useState<boolean | null>(null);
+  const georgian = saved ?? lang === "ka";
 
   // Read after mount to avoid a hydration mismatch.
   useEffect(() => {

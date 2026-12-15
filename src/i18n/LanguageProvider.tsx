@@ -43,6 +43,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLangState(l);
     try {
       localStorage.setItem(STORAGE_KEY, l);
+      // Keep ?lang= true, so a reload or a shared link opens the same language.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("lang")) {
+        url.searchParams.set("lang", l);
+        history.replaceState(history.state, "", url);
+      }
     } catch {}
   }, []);
 

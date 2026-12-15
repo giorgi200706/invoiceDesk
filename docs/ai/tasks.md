@@ -11,12 +11,13 @@
 - VAT (18%) option.
 - Data export/import (backup), later a backend + accounts.
 - Logo on the invoice. Demo data with a few drafts/cancelled invoices.
-- From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name.
+- From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name. From the QA report: CSV export of the list; `/words` and `/tests` pages are Georgian-only; on a failed save, highlight and focus the bad invoice line.
 - Direct PDF download/email send (now: print dialog).
 - Georgian web font: Geist has no Georgian glyphs, Georgian text uses the system font.
 - Maybe: redirect page for the old `/en/` address (404 since ADR-20); install hint for Safari/iPhone (no install prompt there).
 
 ## Done
+- 2026-12-15 (QA report fixes): Georgian keyboard off by default in EN/RU; "Issue" asks first; language switch updates `?lang=`; invoice list shows 50 at a time ("Show more") + "Clear filters"; note that the sheet is always Georgian; product field hint.
 - 2026-12-15: Invoice user stories (product.md). Correct button, print as draft (watermark), mark as paid / unpaid, status filter, dashboard "Waiting for payment" + drafts, form kept while typing, "+ New product" in the form, negative money format fixed (ADR-24).
 - 2026-12-15: Drafts (edit, delete), Issue, cancel with a reason (amount becomes 0, number kept, printed note); statuses in the list (ADR-23).
 - 2026-12-15: Invoice list sorts by date or amount, up or down (click the column header). Search on Customers (name or ID code) and Products (name). Landing language switch shows KA / EN / RU. Phone layout: no sideways scrolling at 320–1280 px (invoice lines on 2 rows, invoice list as cards, product rows on 2 lines, invoice view scaled to fit, dashboard tree without word breaks). Deleting a customer or product asks first.

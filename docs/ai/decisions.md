@@ -39,7 +39,7 @@ Tax ID 9 digits, personal number 11, name required; optional email, phone (9–1
 User's choice: "5" → "ხუთი ლარი და ნული თეთრი"; "0" is valid. Invoice prices must still be above 0 (`priceToTetri`).
 
 ## ADR-8b: Georgian typing switch and calculator pad (2026-12-11)
-Georgian typing without an OS keyboard (phonetic layout, 1:1, on by default); number fields open a pad that also calculates (own parser, no `eval`). E-mail, IBAN, code, phone stay Latin.
+Georgian typing without an OS keyboard (phonetic layout, 1:1; until the user picks, on only when the UI is Georgian, after a QA report found English notes turned into Georgian letters); number fields open a pad that also calculates (own parser, no `eval`). E-mail, IBAN, code, phone stay Latin.
 
 ## ADR-9b: Navigation: left icon rail + phone bottom bar + ⌘K palette (2026-12-11)
 User picked Claude's recommendation. New invoice is always the most prominent item. Single-key shortcuts (N, D, I, C, P). Route in the URL hash so back/forward works.

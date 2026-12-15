@@ -101,7 +101,7 @@ function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedBy?: str
       <div className={`${box} border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40`}>
         <span className="min-w-0 flex-1 basis-64">{s.draftNote}{inv.corrects && <> · {s.replaces} {link(inv.corrects)}</>}</span>
         <button className={btn2} onClick={onEdit}>{t.app.edit}</button>
-        <button className={btn2} onClick={() => update((d) => issue(d, inv.number))}>{s.issue}</button>
+        <button className={btn2} onClick={() => { if (confirm(fmt(s.issueConfirm, { n: inv.number }))) update((d) => issue(d, inv.number)); }}>{s.issue}</button>
         <button className="text-sm text-red-600 hover:underline" onClick={() => {
           if (!confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) return;
           update((d) => deleteDraft(d, inv.number));
@@ -245,6 +245,7 @@ export function InvoiceApp() {
     return (
       <main className="flex flex-col gap-4 p-4 print:p-0">
         <PrintActions inv={viewing} />
+        {lang !== "ka" && <p className="text-xs opacity-60 print:hidden">{t.app.status.sheetGeorgian}</p>}
         <StatusBar inv={viewing} replacedBy={data.invoices.find((i) => i.corrects === viewing.number)?.number} onEdit={() => setEditing(viewing.number)} />
         <PriceChanges inv={viewing} products={data.products} />
         <FitToWidth>
@@ -798,6 +799,8 @@ function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
 
 /* ---------- invoice list with search & filters ---------- */
 
+const PAGE = 50;
+
 function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => void; copy: (i: Invoice) => void }) {
   const { t, lang } = useT();
   const [q, setQ] = useState("");
@@ -807,6 +810,10 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
   const [max, setMax] = useState("");
   const [sort, setSort] = useState<{ by: "date" | "amount"; dir: "asc" | "desc" }>({ by: "date", dir: "desc" });
   const [status, setStatus] = useState<Status | "">("");
+  // Render a page at a time: hundreds of rows at once are slow and hard to scan.
+  const [limit, setLimit] = useState(PAGE);
+  const filtering = !!(q || from || to || min || max || status);
+  const clear = () => { setQ(""); setFrom(""); setTo(""); setMin(""); setMax(""); setStatus(""); setLimit(PAGE); };
 
   const needle = q.trim().toLowerCase();
   const minT = min ? priceToTetri(min) : null;
@@ -868,6 +875,7 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
     );
   };
 
+  const shown = rows.slice(0, limit);
   const remove = (inv: Invoice) => {
     if (confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) update((d) => deleteDraft(d, inv.number));
   };
@@ -893,7 +901,10 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
         </Field>
         </div>
       </div>
-      <div className="text-sm opacity-70">{fmt(t.app.list.found, { n: rows.length, sum: formatTetri(sum) })}</div>
+      <div className="flex flex-wrap items-baseline gap-3 text-sm">
+        <span className="opacity-70">{fmt(t.app.list.found, { n: rows.length, sum: formatTetri(sum) })}</span>
+        {filtering && <button className="text-blue-600 hover:underline" onClick={clear}>{t.app.list.clearFilters}</button>}
+      </div>
       {/* Phones: one card per invoice and sort buttons; the table needs more width than a phone has. */}
       <div className="flex items-center gap-3 text-sm sm:hidden">
         <span className="opacity-70">{t.app.list.sortBy}</span>
@@ -901,7 +912,7 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
         {sortButton("amount", t.app.list.colAmount)}
       </div>
       <ul className="divide-y divide-gray-200 text-sm sm:hidden dark:divide-gray-800">
-        {rows.map((inv) => (
+        {shown.map((inv) => (
           <li key={inv.number} className="flex flex-col gap-1 py-3">
             <div className="flex items-baseline justify-between gap-3">
               <span><button className="font-medium text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button>{badge(inv)}</span>
@@ -929,7 +940,7 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
           </tr>
         </thead>
         <tbody>
-          {rows.map((inv) => (
+          {shown.map((inv) => (
             <tr key={inv.number} className="border-b border-gray-200 dark:border-gray-800">
               <td className="py-1.5"><button className="text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button>{badge(inv)}</td>
               <td>{inv.date.split("-").reverse().join(".")}</td>
@@ -943,6 +954,11 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
           ))}
         </tbody>
       </table>
+      {rows.length > limit && (
+        <button className={`${btn2} self-center`} onClick={() => setLimit(limit + PAGE)}>
+          {fmt(t.app.list.showMore, { n: Math.min(PAGE, rows.length - limit) })}
+        </button>
+      )}
       {data.invoices.length === 0 && <p className="text-sm opacity-60">{t.app.list.empty}</p>}
     </section>
   );
@@ -1036,6 +1052,7 @@ function Products({ data }: { data: Data }) {
         <Field label={t.app.products.price}><NumberInput className={input} value={price} onChange={(e) => setPrice(sanitizeAmountInput(e.target.value))} /></Field>
         <button className={btn} disabled={!ok} onClick={add}>{t.app.products.add}</button>
       </div>
+      <p className="-mt-2 text-xs opacity-60">{t.app.products.hint}</p>
       {data.products.length > 0 && (
         <div className="max-w-md">
           <Field label={t.app.products.search}>
