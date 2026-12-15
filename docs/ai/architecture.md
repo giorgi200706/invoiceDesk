@@ -31,7 +31,7 @@ Next.js 16 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS 4, Vites
 | `InvoiceView`, `printInvoice` | `src/app/InvoiceView.tsx` | Fixed A4 sheets with brand, stamp, signature; `printInvoice("plain"\|"color", name)` picks the style, then opens the print dialog. |
 | `search.ts` | `src/lib/` | In-memory index for autocomplete: name/code ranking, code prefix, Latin→Georgian. Fast for 10 000+ items. |
 | `Combobox` | `src/app/` | Autocomplete picker (ARIA combobox). Value changes only by picking from the list; free text is reverted. Used for invoice lines (products) and buyer (clients by name or code). |
-| `demoData.ts` | `src/lib/` | Seeded demo dataset: vegetable seller, 24 clients, 55 products, ~210 invoices this year with built-in patterns (driver/one-off clients, seasonality, baskets bought together, discounts). Loaded from ⌘K ("სადემონსტრაციო მონაცემები") or the landing "Try the demo" link (`/app/?demo=1`, `loadDemoFromUrl`: no confirm if data is empty, flag removed from the URL); replaces existing data only after a confirm. |
+| `demoData.ts` | `src/lib/` | Seeded demo dataset: vegetable seller, 24 clients, 55 products, ~210 invoices this year with built-in patterns (driver/one-off clients, seasonality, baskets bought together, discounts). Shown only in demo mode (`?demo=1`, in memory, never saved; see ADR-19), opened from the landing "Try the demo" or ⌘K. |
 | `sanitizeAmountInput` | `src/lib/` | Amount inputs keep only digits, `.` and `,` as the user types, so `-` can't be entered. |
 | `*.cases.ts` | `src/lib/` | Shared test cases per function: used by Vitest and by `/tests`. |
 | `invoice.ts` | `src/lib/` | Line totals (qty in thousandths × price in tetri), money formatting, invoice number `YYYYMMDD-N`. |
@@ -45,7 +45,7 @@ Next.js 16 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS 4, Vites
 
 ## Main ideas
 - Business logic stays in `src/lib/` as pure functions so it can be reused (e.g. in the PDF later) and tested.
-- UI text: Georgian (default), English, Russian via `src/i18n/` (`dict.ka.ts` is the source; en/ru typed `typeof ka`). The printed invoice, amount in words and `/tests` stay Georgian.
+- UI text: English (default, ADR-20), Georgian, Russian via `src/i18n/` (`dict.ka.ts` is the source; en/ru typed `typeof ka`). The printed invoice, amount in words and `/tests` stay Georgian.
 - Money: currency is lari (GEL), 2 decimals (tetri). Amounts are handled as strings / integer tetri, never floats, to avoid rounding errors. Amounts are never negative: inputs block `-`, logic rejects it.
 - Tests gate the build: `prebuild` runs `vitest run`, so `npm run build` fails if any test is red.
 - Test cases live in a `*.cases.ts` file so the same list is checked at build time and shown in the UI.

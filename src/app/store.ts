@@ -50,7 +50,12 @@ let cacheRaw: string | null = null;
 let cache: Data = EMPTY;
 const listeners = new Set<() => void>();
 
+/** Demo mode = `?demo=1` in this tab's URL. Demo data lives only in memory: never saved, never seen by other tabs. */
+const isDemo = () => new URLSearchParams(window.location.search).get("demo") === "1";
+let demoData: Data | null = null;
+
 function read(): Data {
+  if (isDemo()) return (demoData ??= generateDemoData(todayIso()));
   const raw = localStorage.getItem(KEY);
   if (raw !== cacheRaw) {
     cacheRaw = raw;
@@ -82,7 +87,8 @@ export function update(fn: (d: Data) => Data) {
   const next = fn(prev);
   next.customers = stampCreated(next.customers, prev.customers, (c) => c.code);
   next.products = stampCreated(next.products, prev.products, (p) => p.name);
-  localStorage.setItem(KEY, JSON.stringify(next));
+  if (isDemo()) demoData = next;
+  else localStorage.setItem(KEY, JSON.stringify(next));
   listeners.forEach((l) => l());
 }
 
@@ -111,31 +117,29 @@ export function todayIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/**
- * Replaces all saved data with the demo dataset (vegetable seller, this year).
- * Asks first, because it overwrites the user's own data. Returns true if loaded.
- */
-export function loadDemoData(confirmText: string): boolean {
-  if (!window.confirm(confirmText)) return false;
-  update(() => generateDemoData(todayIso()));
-  return true;
-}
-
-/**
- * `/app/?demo=1` (the landing page's "Try the demo" link): loads the demo dataset
- * so a first-time visitor sees a filled dashboard. Empty data loads without asking;
- * existing data is only replaced after a confirm. Removes the flag from the URL
- * so a reload doesn't ask again. Returns true if demo data was loaded.
- */
-export function loadDemoFromUrl(confirmText: string): boolean {
+/** Opens the demo (⌘K "demo data"): same page with `?demo=1`; the user's saved data is not touched. */
+export function openDemo() {
   const url = new URL(window.location.href);
-  if (url.searchParams.get("demo") !== "1") return false;
-  url.searchParams.delete("demo");
-  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-  const d = read();
-  const empty = !d.seller && !d.customers.length && !d.products.length && !d.invoices.length;
-  if (!empty && !window.confirm(confirmText)) return false;
-  update(() => generateDemoData(todayIso()));
-  return true;
+  url.searchParams.set("demo", "1");
+  url.hash = "dashboard";
+  window.location.assign(url);
 }
 
+/**
+ * Called once on app entry. Removes demo data that older versions saved into the
+ * user's storage (they overwrote it, or kept a backup aside), so demo data never
+ * shows outside demo mode. Returns true if this tab is in demo mode.
+ */
+export function syncDemoFromUrl(): boolean {
+  const backup = localStorage.getItem(KEY + ":before-demo");
+  if (backup !== null) {
+    if (backup) localStorage.setItem(KEY, backup);
+    else localStorage.removeItem(KEY);
+    localStorage.removeItem(KEY + ":before-demo");
+  }
+  try {
+    if (JSON.parse(localStorage.getItem(KEY) ?? "null")?.seller?.id === "demo-seller") localStorage.removeItem(KEY);
+  } catch {}
+  listeners.forEach((l) => l());
+  return isDemo();
+}

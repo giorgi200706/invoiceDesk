@@ -15,6 +15,8 @@
 - Georgian web font: Geist has no Georgian glyphs, so Georgian text uses the system fallback font.
 
 ## Done
+- 2026-12-15: English is the main language: `/` = English landing, Georgian at `/ka/`.
+- 2026-12-15: Demo data only in demo mode (`?demo=1`, in memory, never saved); app logo goes to the landing page.
 - 2026-12-14: Portfolio README (screenshots in `docs/screenshots/`, badges, AI story); "Try the demo" button on landing pages.
 - Live on GitHub Pages; landing pages ka/en/ru with SEO; rename to Invoice Desk; installable PWA (offline); Lighthouse fixes (stamp filter off on landing picture, toggle contrast).
 - ka/en/ru UI language switch; A4 invoice (10 / 22+18 slots, max 40), stamp, signature, document code, PDF color vs plain print.

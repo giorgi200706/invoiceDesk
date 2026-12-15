@@ -2,7 +2,7 @@
 
 # Invoice Generator
 
-Web app for contractors/freelancers to create an invoice quickly, then print it or send it as a PDF. Planned to go public, so treat it as a real product. UI language: Georgian.
+Web app for contractors/freelancers to create an invoice quickly, then print it or send it as a PDF. Planned to go public, so treat it as a real product. UI language: English (main), Georgian, Russian.
 
 Start of every session: read `docs/ai/` (it is short). It holds what the code can't tell you.
 

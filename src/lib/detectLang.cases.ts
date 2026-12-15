@@ -9,8 +9,8 @@ export const DETECT_LANG_CASES: ReadonlyArray<readonly [string, LangHints, Detec
   ["English browser in Novosibirsk", { languages: ["en-GB"], timeZone: "Asia/Novosibirsk" }, "ru"],
   ["English browser in Tbilisi", { languages: ["en-US"], timeZone: "Asia/Tbilisi" }, "ka"],
   ["English browser in London", { languages: ["en-GB"], timeZone: "Europe/London" }, "en"],
-  ["German browser in Berlin", { languages: ["de-DE"], timeZone: "Europe/Berlin" }, "ka"],
+  ["German browser in Berlin", { languages: ["de-DE"], timeZone: "Europe/Berlin" }, "en"],
   ["first known language counts", { languages: ["de", "en-US", "ru"], timeZone: "Europe/Berlin" }, "en"],
-  ["nothing known", {}, "ka"],
+  ["nothing known", {}, "en"],
   ["bad saved value is ignored", { saved: "fr", languages: ["ru"] }, "ru"],
 ];

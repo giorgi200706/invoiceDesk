@@ -24,7 +24,7 @@ export function pageMetadata({ title, description, path, locale = "ka", alternat
       ...(alternates && {
         languages: {
           ...Object.fromEntries(LOCALES.map((l) => [HREFLANG[l], abs(LANDING_PATH[l])])),
-          "x-default": abs(LANDING_PATH.ka),
+          "x-default": abs(LANDING_PATH.en),
         },
       }),
     },

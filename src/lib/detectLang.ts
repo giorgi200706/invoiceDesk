@@ -3,7 +3,7 @@
  * the browser already knows its languages and time zone (a location hint).
  *
  * Order: saved choice → browser's first ka/ru language → Georgian time zone → Russian time zone
- *        → English browser → Georgian (home market).
+ *        → English browser → English (main language).
  * Only the FIRST ka/ru/en entry of the browser list counts, so "en-US, ru" stays English.
  */
 export type DetectLang = "ka" | "en" | "ru";
@@ -36,7 +36,7 @@ export function detectLang({ saved, languages = [], timeZone = "" }: LangHints):
   if (timeZone === GEORGIAN_TIME_ZONE) return "ka";
   if (RUSSIAN_TIME_ZONES.has(timeZone)) return "ru";
   if (first === "en") return "en";
-  return "ka";
+  return "en";
 }
 
 /** Read the hints from the current browser (call only on the client). */

@@ -40,7 +40,7 @@ export function LandingPage({ lang }: { lang: Locale }) {
 
   return (
     <>
-      {lang === "ka" && (
+      {lang === "en" && (
         // Old links like /#invoice/5 or /#dashboard opened the app at the site root: send them to /app/.
         <script
           dangerouslySetInnerHTML={{

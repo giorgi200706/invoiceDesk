@@ -177,8 +177,6 @@ export const en: typeof ka = {
     toggleTheme: "Dark / light mode",
     toggleGeorgian: "Georgian keyboard on/off",
     loadDemo: "Load demo data",
-    loadDemoConfirm:
-      "Demo data will be loaded (a vegetable seller: 24 customers, 55 products, ~200 invoices). Your current data will be deleted. Continue?",
     hints: "↑↓ · Enter · Esc",
   },
   dashboard: {

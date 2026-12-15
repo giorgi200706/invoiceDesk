@@ -21,7 +21,7 @@ import {
   type Party,
   type Product,
   emptyParty,
-  loadDemoFromUrl,
+  syncDemoFromUrl,
   newId,
   todayIso,
   update,
@@ -36,10 +36,9 @@ const btn2 = "rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-1
 // Page titles (t.app.titles); navigation itself is the toolbar (shell/Toolbar.tsx), route state is the URL hash.
 
 export function InvoiceApp() {
-  const demoConfirm = useT().t.palette.loadDemoConfirm;
   useEffect(() => {
-    if (loadDemoFromUrl(demoConfirm)) go("dashboard");
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- runs once on entry
+    if (syncDemoFromUrl() && !location.hash) go("dashboard");
+  }, []); // runs once on entry
   const data = useData();
   const { t, lang } = useT();
   const { tab, invoice } = useRoute();

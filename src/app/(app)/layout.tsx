@@ -35,7 +35,7 @@ export const viewport: Viewport = {
 export default function AppRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
-      lang="ka"
+      lang="en"
       // ThemeScript sets the "dark" class before React hydrates
       suppressHydrationWarning
       className={`${fontVars} h-full antialiased`}

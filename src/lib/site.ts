@@ -6,12 +6,12 @@ export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const LOCALES = ["ka", "en", "ru"] as const;
 export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = "ka";
+export const DEFAULT_LOCALE: Locale = "en";
 
 export const OG_LOCALE: Record<Locale, string> = { ka: "ka_GE", en: "en_US", ru: "ru_RU" };
 export const HREFLANG: Record<Locale, string> = { ka: "ka", en: "en", ru: "ru" };
 /** Path of each landing page (with trailing slash, as exported). */
-export const LANDING_PATH: Record<Locale, string> = { ka: "/", en: "/en/", ru: "/ru/" };
+export const LANDING_PATH: Record<Locale, string> = { ka: "/ka/", en: "/", ru: "/ru/" };
 
 /** Absolute public URL for a site path like "/en/". */
 export const abs = (path: string) => SITE_URL + path;

@@ -6,7 +6,7 @@ import { latinToGeorgian } from "@/lib/georgianLayout";
 import { useT } from "../../i18n/LanguageProvider";
 import { useGeorgianMode } from "../GeorgianMode";
 import { toggleTheme } from "../theme/ThemeToggle";
-import { loadDemoData, useData } from "../store";
+import { openDemo, useData } from "../store";
 import { go, openInvoice, type Tab } from "./nav";
 
 export type PaletteLabels = {
@@ -28,7 +28,6 @@ export type PaletteLabels = {
   toggleTheme: string;
   toggleGeorgian: string;
   loadDemo: string;
-  loadDemoConfirm: string;
   /** Appended to hint rows, e.g. "↑↓ · Enter · Esc" */
   hints: string;
 };
@@ -140,7 +139,7 @@ function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: 
       },
       {
         id: "a-demo", label: labels.loadDemo, keys: labels.loadDemo + " demo test data",
-        run: () => { if (loadDemoData(labels.loadDemoConfirm)) go("dashboard"); },
+        run: openDemo,
       },
     ];
     const out: { title: string; items: Item[] }[] = [];
