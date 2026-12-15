@@ -16,6 +16,7 @@
 - Maybe: redirect page for the old `/en/` address (404 since ADR-20); install hint for Safari/iPhone (no install prompt there).
 
 ## Done
+- 2026-12-15: Invoice list sorts by date or amount, up or down (click the column header). Search on Customers (name or ID code) and Products (name).
 - 2026-12-15: English is the main language (`/` English, `/ka/`, `/ru/`). Demo data only in demo mode (in memory). App logo → landing. Print/PDF ask color or black & white (B&W greys logos, stamp, signature). Discount: any % or an agreed total. "Edit price" on products + on-screen note on invoices whose prices changed. Hover hint on "New customer". Demo has 2-page invoices up to 40 lines.
 - 2026-12-14: Portfolio README (screenshots in `docs/screenshots/`), "Try the demo" on landing pages.
 - 2026-12-11 and after: live on GitHub Pages; landing pages ka/en/ru with SEO; Invoice Desk brand; installable PWA (offline); Lighthouse fixes; ka/en/ru UI; A4 invoice (max 40 lines, 2 pages) with stamp, signature, document code.

@@ -98,6 +98,7 @@ export const en: typeof ka = {
     },
     list: {
       search: "Search (number, customer, code, product)",
+      sortHint: "Click to sort; click again to reverse",
       dateFrom: "Date from",
       dateTo: "Date to",
       any: "Any",
@@ -114,6 +115,8 @@ export const en: typeof ka = {
     },
     customers: {
       empty: "Customers are saved automatically when you save an invoice.",
+      search: "Search by name or ID code",
+      noMatch: "No customers match your search.",
     },
     products: {
       name: "Description",
@@ -121,6 +124,8 @@ export const en: typeof ka = {
       price: "Price ₾",
       add: "Add",
       editPrice: "Edit price",
+      search: "Search products",
+      noMatch: "No products match your search.",
       empty: "Add your products and services here, then pick them on invoices.",
     },
   },

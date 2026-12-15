@@ -10,6 +10,7 @@ import { TextArea, TextInput } from "./GeorgianMode";
 import { InvoiceView, printInvoice, type InvoiceStyle } from "./InvoiceView";
 import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
 import { formatDisplayDate } from "@/lib/calendar";
+import { buildIndex, searchIndex } from "@/lib/search";
 import { Combobox } from "./Combobox";
 import { Dashboard } from "./Dashboard";
 import { DatePicker } from "./DatePicker";
@@ -546,6 +547,7 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
   const [to, setTo] = useState("");
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
+  const [sort, setSort] = useState<{ by: "date" | "amount"; dir: "asc" | "desc" }>({ by: "date", dir: "desc" });
 
   const needle = q.trim().toLowerCase();
   const minT = min ? priceToTetri(min) : null;
@@ -559,7 +561,32 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
     (minT === null || inv.totalTetri >= minT) &&
     (maxT === null || inv.totalTetri <= maxT),
   );
+  // Same date → by running counter (the N in YYYYMMDD-N), so the order is the order of issue.
+  const counterOf = (inv: Invoice) => Number(inv.number.split("-")[1]) || 0;
+  const sign = sort.dir === "asc" ? 1 : -1;
+  rows.sort((a, b) =>
+    sign * (sort.by === "amount"
+      ? a.totalTetri - b.totalTetri || a.date.localeCompare(b.date) || counterOf(a) - counterOf(b)
+      : a.date.localeCompare(b.date) || counterOf(a) - counterOf(b)),
+  );
   const sum = rows.reduce((s, r) => s + r.totalTetri, 0);
+  // Click a column: newest / biggest first; click again to flip.
+  const sortHeader = (by: "date" | "amount", label: string, right = false) => {
+    const on = sort.by === by;
+    return (
+      <th className={right ? "text-right" : undefined} aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+        <button
+          type="button"
+          className={`inline-flex items-center gap-1 hover:opacity-100 ${on ? "font-semibold opacity-100" : ""}`}
+          title={t.app.list.sortHint}
+          onClick={() => setSort({ by, dir: on && sort.dir === "desc" ? "asc" : "desc" })}
+        >
+          {label}
+          <span aria-hidden="true" className={on ? "" : "opacity-40"}>{on && sort.dir === "asc" ? "↑" : "↓"}</span>
+        </button>
+      </th>
+    );
+  };
 
   const remove = (inv: Invoice) => {
     if (confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) {
@@ -582,7 +609,7 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b text-left opacity-70">
-            <th className="py-1">{t.app.list.colNumber}</th><th>{t.app.list.colDate}</th><th>{t.app.list.colBuyer}</th><th className="text-right">{t.app.list.colAmount}</th><th />
+            <th className="py-1">{t.app.list.colNumber}</th>{sortHeader("date", t.app.list.colDate)}<th>{t.app.list.colBuyer}</th>{sortHeader("amount", t.app.list.colAmount, true)}<th />
           </tr>
         </thead>
         <tbody>
@@ -611,6 +638,11 @@ function Customers({ data }: { data: Data }) {
   const { t } = useT();
   const [edit, setEdit] = useState<Party | null>(null);
   const [tried, setTried] = useState(false);
+  const [q, setQ] = useState("");
+  // Same search as the buyer picker: name or ID code, Latin typing finds Georgian names.
+  const shown = q.trim()
+    ? searchIndex(buildIndex(data.customers, (c) => [c.name, c.code]), q, Infinity).map((m) => m.item)
+    : data.customers;
   const open = (p: Party | null) => { setEdit(p); setTried(false); };
   const save = () => {
     if (!edit) return;
@@ -634,8 +666,15 @@ function Customers({ data }: { data: Data }) {
       ) : (
         <button className={`${btn} self-start`} onClick={() => open(emptyParty())}>{t.app.invoice.newCustomer}</button>
       )}
+      {data.customers.length > 0 && (
+        <div className="max-w-md">
+          <Field label={t.app.customers.search}>
+            <TextInput className={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+          </Field>
+        </div>
+      )}
       <ul className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
-        {data.customers.map((c) => (
+        {shown.map((c) => (
           <li key={c.id} className="flex items-center gap-3 py-2">
             <span className="flex-1">{c.name} <span className="opacity-50">{c.code} {c.address}</span></span>
             <button className="text-xs opacity-60 hover:opacity-100" onClick={() => open({ ...c })}>{t.app.edit}</button>
@@ -644,6 +683,7 @@ function Customers({ data }: { data: Data }) {
         ))}
       </ul>
       {data.customers.length === 0 && <p className="text-sm opacity-60">{t.app.customers.empty}</p>}
+      {data.customers.length > 0 && shown.length === 0 && <p role="status" className="text-sm opacity-60">{t.app.customers.noMatch}</p>}
     </section>
   );
 }
@@ -655,6 +695,8 @@ function Products({ data }: { data: Data }) {
   const [price, setPrice] = useState("");
   // Price edit in place; saved invoices keep their own copy of the price, so they don't change.
   const [editing, setEditing] = useState<{ id: string; price: string } | null>(null);
+  const [q, setQ] = useState("");
+  const shown = q.trim() ? searchIndex(buildIndex(data.products, (p) => [p.name]), q, Infinity).map((m) => m.item) : data.products;
   const ok = name.trim() !== "" && priceToTetri(price) !== null;
   const editOk = editing !== null && priceToTetri(editing.price) !== null;
   const saveEdit = () => {
@@ -678,8 +720,15 @@ function Products({ data }: { data: Data }) {
         <Field label={t.app.products.price}><NumberInput className={input} value={price} onChange={(e) => setPrice(sanitizeAmountInput(e.target.value))} /></Field>
         <button className={btn} disabled={!ok} onClick={add}>{t.app.products.add}</button>
       </div>
+      {data.products.length > 0 && (
+        <div className="max-w-md">
+          <Field label={t.app.products.search}>
+            <TextInput className={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+          </Field>
+        </div>
+      )}
       <ul className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
-        {data.products.map((p) => (
+        {shown.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-2">
             <span className="flex-1">{p.name}</span>
             <span className="opacity-60">{p.unit}</span>
@@ -712,6 +761,7 @@ function Products({ data }: { data: Data }) {
         ))}
       </ul>
       {data.products.length === 0 && <p className="text-sm opacity-60">{t.app.products.empty}</p>}
+      {data.products.length > 0 && shown.length === 0 && <p role="status" className="text-sm opacity-60">{t.app.products.noMatch}</p>}
     </section>
   );
 }
