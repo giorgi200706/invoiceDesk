@@ -70,8 +70,9 @@ html[data-invoice-style="color"] .invoice-sheet {
 html[data-invoice-style="plain"] .inv-thead { border-bottom: 1.5px solid #000; }
 .inv-row:nth-child(even) { background: var(--inv-zebra); }
 .inv-stamp { filter: var(--inv-filter); }
-.invoice-sheet[data-style="plain"] .inv-stamp,
-html[data-invoice-style="plain"] .inv-stamp { filter: none; }
+/* Black & white: logos, stamp and signature are colored SVGs, so turn every drawing grey. */
+.invoice-sheet[data-style="plain"] svg,
+html[data-invoice-style="plain"] .invoice-sheet svg { filter: grayscale(1); }
 
 @page { size: A4; margin: 0; }
 @media print {

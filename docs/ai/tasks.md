@@ -15,6 +15,7 @@
 - Georgian web font: Geist has no Georgian glyphs, so Georgian text uses the system fallback font.
 
 ## Done
+- 2026-12-15: Print and PDF both ask: in color or black & white.
 - 2026-12-15: English is the main language: `/` = English landing, Georgian at `/ka/`.
 - 2026-12-15: Demo data only in demo mode (`?demo=1`, in memory, never saved); app logo goes to the landing page.
 - 2026-12-14: Portfolio README (screenshots in `docs/screenshots/`, badges, AI story); "Try the demo" button on landing pages.

@@ -7,7 +7,7 @@ import { type ValidationError, validateCode, validateEmail, validateIban, valida
 import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
 import { TextArea, TextInput } from "./GeorgianMode";
-import { InvoiceView, printInvoice } from "./InvoiceView";
+import { InvoiceView, printInvoice, type InvoiceStyle } from "./InvoiceView";
 import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
 import { Combobox } from "./Combobox";
 import { Dashboard } from "./Dashboard";
@@ -35,6 +35,35 @@ const btn2 = "rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-1
 
 // Page titles (t.app.titles); navigation itself is the toolbar (shell/Toolbar.tsx), route state is the URL hash.
 
+/**
+ * Back, Print and PDF. Both Print and PDF open the browser's print dialog, so a click
+ * first asks for the style: in color, or black and white (saves ink when printing).
+ */
+function PrintActions({ fileName }: { fileName: string }) {
+  const { t } = useT();
+  const [picking, setPicking] = useState<"print" | "pdf" | null>(null);
+  const run = (style: InvoiceStyle) => {
+    setPicking(null);
+    printInvoice(style, fileName);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 print:hidden">
+      <button className={btn2} onClick={() => go("list")}>{t.app.back}</button>
+      <button className={btn2} aria-expanded={picking === "print"} onClick={() => setPicking(picking === "print" ? null : "print")}>{t.app.print}</button>
+      <button className={btn} title={t.app.pdfHint} aria-expanded={picking === "pdf"} onClick={() => setPicking(picking === "pdf" ? null : "pdf")}>{t.app.savePdf}</button>
+      {picking ? (
+        <div role="group" aria-label={t.app.chooseStyle} className="flex flex-wrap items-center gap-2">
+          <span className="text-sm">{t.app.chooseStyle}</span>
+          <button className={btn2} autoFocus onClick={() => run("color")}>{t.app.styleColor}</button>
+          <button className={btn2} onClick={() => run("plain")}>{t.app.stylePlain}</button>
+        </div>
+      ) : (
+        <span className="text-xs opacity-60">{t.app.printPlainHint}</span>
+      )}
+    </div>
+  );
+}
+
 export function InvoiceApp() {
   useEffect(() => {
     if (syncDemoFromUrl() && !location.hash) go("dashboard");
@@ -48,16 +77,9 @@ export function InvoiceApp() {
 
   const viewing = invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
   if (viewing) {
-    // Same print dialog for both: "print" = plain black & white, "PDF" = colored, branded.
-    const print = (style: "plain" | "color") => printInvoice(style, fmt(t.app.fileName, { n: viewing.number }));
     return (
       <main className="flex flex-col gap-4 p-4 print:p-0">
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <button className={btn2} onClick={() => go("list")}>{t.app.back}</button>
-          <button className={btn2} onClick={() => print("plain")}>{t.app.print}</button>
-          <button className={btn} title={t.app.pdfHint} onClick={() => print("color")}>{t.app.savePdf}</button>
-          <span className="text-xs opacity-60">{t.app.printPlainHint}</span>
-        </div>
+        <PrintActions fileName={fmt(t.app.fileName, { n: viewing.number })} />
         <InvoiceView inv={viewing} />
       </main>
     );
