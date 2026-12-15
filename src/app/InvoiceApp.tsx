@@ -92,6 +92,9 @@ function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedBy?: str
   const { t, lang } = useT();
   const [payDate, setPayDate] = useState(todayIso);
   const [cancelling, setCancelling] = useState(false);
+  // Issue and Mark as paid are confirmed on the page, not with confirm(): some browsers auto-accept dialogs.
+  const [step, setStep] = useState<"issue" | "pay" | null>(null);
+  const stepBox = "flex basis-full flex-wrap items-center gap-2 border-t border-gray-200 pt-2 dark:border-gray-800";
   const [reason, setReason] = useState("");
   const s = t.app.status;
   const box = "flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm print:hidden";
@@ -101,12 +104,19 @@ function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedBy?: str
       <div className={`${box} border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40`}>
         <span className="min-w-0 flex-1 basis-64">{s.draftNote}{inv.corrects && <> · {s.replaces} {link(inv.corrects)}</>}</span>
         <button className={btn2} onClick={onEdit}>{t.app.edit}</button>
-        <button className={btn2} onClick={() => { if (confirm(fmt(s.issueConfirm, { n: inv.number }))) update((d) => issue(d, inv.number)); }}>{s.issue}</button>
+        <button className={btn2} aria-expanded={step === "issue"} onClick={() => setStep("issue")}>{s.issue}</button>
         <button className="text-sm text-red-600 hover:underline" onClick={() => {
           if (!confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) return;
           update((d) => deleteDraft(d, inv.number));
           go("list");
         }}>{t.app.delete}</button>
+        {step === "issue" && (
+          <div className={stepBox}>
+            <span className="min-w-0 flex-1 basis-56">{fmt(s.issueConfirm, { n: inv.number })}</span>
+            <button className={btn} autoFocus onClick={() => { update((d) => issue(d, inv.number)); setStep(null); }}>{s.issueConfirmButton}</button>
+            <button className={btn2} onClick={() => setStep(null)}>{t.app.back}</button>
+          </div>
+        )}
       </div>
     );
   }
@@ -141,13 +151,18 @@ function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedBy?: str
       {inv.paidOn ? (
         <button className={btn2} onClick={() => update((d) => setPaid(d, inv.number, null))}>{s.markUnpaid}</button>
       ) : (
-        <span className="flex items-center gap-2">
-          <span className="w-44"><DatePicker className={input} value={payDate} min={inv.date} onChange={setPayDate} aria-label={s.paidDate} locale={lang} labels={t.datePicker} /></span>
-          <button className={btn} onClick={() => update((d) => setPaid(d, inv.number, payDate || todayIso()))}>{s.markPaid}</button>
-        </span>
+        <button className={btn} aria-expanded={step === "pay"} onClick={() => setStep("pay")}>{s.markPaid}</button>
       )}
       <button className={btn2} onClick={correct}>{s.correct}</button>
       {!cancelling && <button className="text-sm text-red-600 hover:underline" onClick={() => setCancelling(true)}>{s.cancel}</button>}
+      {step === "pay" && !inv.paidOn && (
+        <div className={stepBox}>
+          <span>{fmt(s.payAsk, { n: inv.number, sum: formatTetri(inv.totalTetri) })}</span>
+          <span className="w-44"><DatePicker className={input} value={payDate} min={inv.date} onChange={setPayDate} aria-label={s.paidDate} locale={lang} labels={t.datePicker} /></span>
+          <button className={btn} onClick={() => { update((d) => setPaid(d, inv.number, payDate || todayIso())); setStep(null); }}>{s.payConfirmButton}</button>
+          <button className={btn2} onClick={() => setStep(null)}>{t.app.back}</button>
+        </div>
+      )}
       {cancelling && (
         <div className="flex basis-full flex-wrap items-end gap-2 border-t border-gray-200 pt-2 dark:border-gray-800">
           <div className="min-w-0 flex-1 basis-56">

@@ -17,7 +17,7 @@
 - Maybe: redirect page for the old `/en/` address (404 since ADR-20); install hint for Safari/iPhone (no install prompt there).
 
 ## Done
-- 2026-12-15 (QA report fixes): Georgian keyboard off by default in EN/RU; "Issue" asks first; language switch updates `?lang=`; invoice list shows 50 at a time ("Show more") + "Clear filters"; note that the sheet is always Georgian; product field hint.
+- 2026-12-15 (QA report fixes): Georgian keyboard off by default in EN/RU; "Issue" and "Mark as paid" open a confirm step on the page (no browser popup: some browsers auto-accept those); Print's "Issue it now?" says it locks; language switch updates `?lang=`; invoice list shows 50 at a time ("Show more") + "Clear filters"; note that the sheet is always Georgian; product field hint.
 - 2026-12-15: Invoice user stories (product.md). Correct button, print as draft (watermark), mark as paid / unpaid, status filter, dashboard "Waiting for payment" + drafts, form kept while typing, "+ New product" in the form, negative money format fixed (ADR-24).
 - 2026-12-15: Drafts (edit, delete), Issue, cancel with a reason (amount becomes 0, number kept, printed note); statuses in the list (ADR-23).
 - 2026-12-15: Invoice list sorts by date or amount, up or down (click the column header). Search on Customers (name or ID code) and Products (name). Landing language switch shows KA / EN / RU. Phone layout: no sideways scrolling at 320–1280 px (invoice lines on 2 rows, invoice list as cards, product rows on 2 lines, invoice view scaled to fit, dashboard tree without word breaks). Deleting a customer or product asks first.
