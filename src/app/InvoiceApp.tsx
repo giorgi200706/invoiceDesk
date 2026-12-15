@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { sanitizeAmountInput } from "@/lib/amountToGeorgianWords";
-import { DISCOUNTS, discountTetri, formatTetri, invoiceNumber, lineTotalTetri, priceToTetri } from "@/lib/invoice";
+import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, priceToTetri } from "@/lib/invoice";
 import { type ValidationError, validateCode, validateEmail, validateIban, validateName, validatePhone } from "@/lib/validate";
 import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
 import { TextArea, TextInput } from "./GeorgianMode";
 import { InvoiceView, printInvoice, type InvoiceStyle } from "./InvoiceView";
 import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
+import { formatDisplayDate } from "@/lib/calendar";
 import { Combobox } from "./Combobox";
 import { Dashboard } from "./Dashboard";
 import { DatePicker } from "./DatePicker";
@@ -64,6 +65,35 @@ function PrintActions({ fileName }: { fileName: string }) {
   );
 }
 
+/**
+ * On-screen note (never printed) listing products whose current price differs from the
+ * price on this invoice. Compared as tetri, so "4,5" and "4,50" count as the same price.
+ */
+function PriceChanges({ inv, products }: { inv: Invoice; products: Product[] }) {
+  const { t, lang } = useT();
+  const seen = new Set<string>();
+  const changed = inv.lines.flatMap((l) => {
+    const p = products.find((x) => x.name === l.name);
+    const was = priceToTetri(l.price);
+    const now = p ? priceToTetri(p.price) : null;
+    if (seen.has(l.name) || was === null || now === null || was === now) return [];
+    seen.add(l.name);
+    return [{ name: l.name, was, now }];
+  });
+  if (!changed.length) return null;
+  return (
+    <div role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 print:hidden">
+      <p className="font-medium">{fmt(t.app.priceChanged.title, { date: formatDisplayDate(inv.date, lang) })}</p>
+      <ul className="mt-1 list-disc pl-5">
+        {changed.map((c) => (
+          <li key={c.name}>{fmt(t.app.priceChanged.line, { name: c.name, was: formatTetri(c.was), now: formatTetri(c.now) })}</li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs opacity-75">{t.app.priceChanged.hint}</p>
+    </div>
+  );
+}
+
 export function InvoiceApp() {
   useEffect(() => {
     if (syncDemoFromUrl() && !location.hash) go("dashboard");
@@ -80,6 +110,7 @@ export function InvoiceApp() {
     return (
       <main className="flex flex-col gap-4 p-4 print:p-0">
         <PrintActions fileName={fmt(t.app.fileName, { n: viewing.number })} />
+        <PriceChanges inv={viewing} products={data.products} />
         <InvoiceView inv={viewing} />
       </main>
     );
@@ -249,7 +280,10 @@ function NewInvoice({ data, from, onSaved, goMe }: {
     from ? from.lines.slice(0, MAX_INVOICE_LINES).map((l) => lineFromProducts(l, data.products)) : [blankLine()],
   );
   const [note, setNote] = useState(from?.note ?? "");
-  const [discountPct, setDiscountPct] = useState<number>(from?.discountPct ?? 0);
+  // Discount: a percent (quick buttons or typed), or the agreed total, which then gives the percent.
+  const [discMode, setDiscMode] = useState<"pct" | "total">("pct");
+  const [pctText, setPctText] = useState(from?.discountPct ? formatPct(from.discountPct) : "");
+  const [totalText, setTotalText] = useState("");
   const [tried, setTried] = useState(false);
 
   if (!data.seller) {
@@ -263,11 +297,22 @@ function NewInvoice({ data, from, onSaved, goMe }: {
 
   const totals = lines.map((l) => lineTotalTetri(l.qty, l.price));
   const subtotal = totals.reduce<number>((s, t) => s + (t ?? 0), 0);
-  const discount = discountTetri(subtotal, discountPct);
+  let discount = 0;
+  let discountPct = 0;
+  let discountError = "";
+  if (discMode === "pct") {
+    const p = pctText.trim() ? parseDiscountPct(pctText) : 0;
+    if (p === null) discountError = t.app.invoice.discountPctError;
+    else ({ discountPct, discount } = { discountPct: p, discount: discountTetri(subtotal, p) });
+  } else if (totalText.trim()) {
+    const agreed = priceToTetri(totalText);
+    if (agreed === null || agreed > subtotal) discountError = t.app.invoice.agreedTotalError;
+    else ({ pct: discountPct, discount } = discountFromTotal(subtotal, agreed));
+  }
   const total = subtotal - discount;
   const productOf = (l: Line) => data.products.find((p) => p.name === l.name) ?? null;
   const linesOk = lines.every((l, i) => productOf(l) !== null && totals[i] !== null);
-  const ok = partyOk(buyer) && linesOk && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const ok = partyOk(buyer) && linesOk && !discountError && /^\d{4}-\d{2}-\d{2}$/.test(date);
   const nextNumber = invoiceNumber(date || todayIso(), data.counter + 1);
 
   const setLine = (i: number, patch: Partial<Line>) =>
@@ -333,7 +378,7 @@ function NewInvoice({ data, from, onSaved, goMe }: {
               />
             </div>
           )}
-          <button className={btn2} onClick={() => setBuyer(emptyParty())}>{t.app.invoice.newCustomer}</button>
+          <button className={btn2} title={t.app.invoice.newCustomerHint} onClick={() => setBuyer(emptyParty())}>{t.app.invoice.newCustomer}</button>
         </div>
         <PartyFields p={buyer} set={setBuyer} showAll={tried} />
       </div>
@@ -382,7 +427,7 @@ function NewInvoice({ data, from, onSaved, goMe }: {
             <button aria-label={t.app.delete} className="opacity-50 hover:opacity-100" onClick={() => setLines((ls) => ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankLine()])}>✕</button>
           </div>
         ))}
-        {/* An invoice fits at most 2 A4 pages (ADR-14): no 26th line */}
+        {/* An invoice fits at most 2 A4 pages (ADR-14): no 41st line */}
         <div className="flex flex-wrap items-center gap-3">
           <button
             className={`${btn2} disabled:opacity-40`}
@@ -401,33 +446,72 @@ function NewInvoice({ data, from, onSaved, goMe }: {
           )}
         </div>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1.5" role="radiogroup" aria-label={t.app.invoice.discount}>
-            <span className="text-xs text-slate-600 dark:text-slate-300">{t.app.invoice.discount}</span>
-            <div className="flex gap-1.5">
-              {DISCOUNTS.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={discountPct === p}
-                  onClick={() => setDiscountPct(p)}
-                  className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
-                    discountPct === p
-                      ? "border-blue-600 bg-blue-600 text-white"
-                      : "border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  {p === 0 ? t.app.invoice.discountNone : `${p}%`}
-                </button>
-              ))}
+          <div className="flex flex-col gap-1.5">
+            <span id="discount-label" className="text-xs text-slate-600 dark:text-slate-300">{t.app.invoice.discount}</span>
+            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-labelledby="discount-label">
+              {DISCOUNTS.map((p) => {
+                const on = discMode === "pct" && (pctText.trim() ? parseDiscountPct(pctText) : 0) === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => {
+                      setDiscMode("pct");
+                      setPctText(p ? String(p) : "");
+                    }}
+                    className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
+                      on
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {p === 0 ? t.app.invoice.discountNone : `${p}%`}
+                  </button>
+                );
+              })}
             </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300">
+                {t.app.invoice.discountCustom}
+                <input
+                  className={`${input} w-24`}
+                  inputMode="decimal"
+                  value={discMode === "pct" ? pctText : ""}
+                  placeholder={discMode === "total" && discount ? formatPct(discountPct) : "0"}
+                  aria-invalid={discMode === "pct" && !!discountError}
+                  onChange={(e) => {
+                    setDiscMode("pct");
+                    setPctText(e.target.value);
+                  }}
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300">
+                {t.app.invoice.agreedTotal}
+                <input
+                  className={`${input} w-32`}
+                  inputMode="decimal"
+                  value={discMode === "total" ? totalText : ""}
+                  placeholder={formatTetri(total)}
+                  aria-invalid={discMode === "total" && !!discountError}
+                  onChange={(e) => {
+                    setDiscMode("total");
+                    setTotalText(e.target.value);
+                  }}
+                />
+              </label>
+            </div>
+            {discountError && (
+              <span role="alert" className="text-sm text-red-600 dark:text-red-400">{discountError}</span>
+            )}
           </div>
           <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-right text-sm">
-            {discountPct > 0 && (
+            {discount > 0 && (
               <>
                 <dt className="text-slate-600 dark:text-slate-300">{t.app.invoice.subtotal}</dt>
                 <dd>{formatTetri(subtotal)} ₾</dd>
-                <dt className="text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.discountRow, { pct: discountPct })}</dt>
+                <dt className="text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.discountRow, { pct: formatPct(discountPct) })}</dt>
                 <dd className="text-emerald-600 dark:text-emerald-400">−{formatTetri(discount)} ₾</dd>
               </>
             )}
@@ -569,7 +653,15 @@ function Products({ data }: { data: Data }) {
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("ც");
   const [price, setPrice] = useState("");
+  // Price edit in place; saved invoices keep their own copy of the price, so they don't change.
+  const [editing, setEditing] = useState<{ id: string; price: string } | null>(null);
   const ok = name.trim() !== "" && priceToTetri(price) !== null;
+  const editOk = editing !== null && priceToTetri(editing.price) !== null;
+  const saveEdit = () => {
+    if (!editing || !editOk) return;
+    update((d) => ({ ...d, products: d.products.map((x) => (x.id === editing.id ? { ...x, price: editing.price } : x)) }));
+    setEditing(null);
+  };
   const add = () => {
     update((d) => ({
       ...d,
@@ -591,7 +683,30 @@ function Products({ data }: { data: Data }) {
           <li key={p.id} className="flex items-center gap-3 py-2">
             <span className="flex-1">{p.name}</span>
             <span className="opacity-60">{p.unit}</span>
-            <span className="w-24 text-right">{p.price} ₾</span>
+            {editing?.id === p.id ? (
+              <>
+                <NumberInput
+                  className={`${input} w-24 text-right`}
+                  autoFocus
+                  onFocus={(e) => e.currentTarget.select()}
+                  aria-label={`${t.app.products.price}: ${p.name}`}
+                  aria-invalid={!editOk}
+                  value={editing.price}
+                  onChange={(e) => setEditing({ id: p.id, price: sanitizeAmountInput(e.target.value) })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") saveEdit();
+                    if (e.key === "Escape") setEditing(null);
+                  }}
+                />
+                <button className="text-xs font-medium text-blue-600 disabled:opacity-40" disabled={!editOk} onClick={saveEdit}>{t.app.save}</button>
+                <button className="text-xs opacity-60 hover:opacity-100" onClick={() => setEditing(null)}>{t.app.cancel}</button>
+              </>
+            ) : (
+              <>
+                <span className="w-24 text-right">{p.price} ₾</span>
+                <button className="text-xs text-blue-600 opacity-70 hover:opacity-100" aria-label={`${t.app.products.editPrice}: ${p.name}`} onClick={() => setEditing({ id: p.id, price: p.price })}>{t.app.products.editPrice}</button>
+              </>
+            )}
             <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => update((d) => ({ ...d, products: d.products.filter((x) => x.id !== p.id) }))}>{t.app.delete}</button>
           </li>
         ))}

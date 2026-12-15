@@ -30,7 +30,7 @@ export type Invoice = {
   buyer: Party;
   lines: Line[];
   totalTetri: number; // amount to pay, after discount
-  discountPct?: number; // 0/5/10/20; missing on invoices saved before discounts existed
+  discountPct?: number; // 0–100, up to 2 decimals (shown only; totalTetri is exact); missing on invoices saved before discounts existed
   subtotalTetri?: number; // sum of lines before discount
   note: string;
 };

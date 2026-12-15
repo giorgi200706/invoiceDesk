@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { discountTetri, formatTetri, invoiceNumber, lineTotalTetri } from "./invoice";
+import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct } from "./invoice";
 import {
   DISCOUNT_CASES,
+  DISCOUNT_FROM_TOTAL_CASES,
+  INVALID_DISCOUNT_FROM_TOTAL_CASES,
+  PARSE_DISCOUNT_PCT_CASES,
   INVALID_DISCOUNT_CASES,
   INVALID_INVOICE_NUMBER_CASES,
   INVALID_LINE_CASES,
@@ -36,3 +39,19 @@ describe("discountTetri", () => {
   });
 });
 
+
+describe("discountFromTotal", () => {
+  it.each(DISCOUNT_FROM_TOTAL_CASES)("%j → %s", ([sub, agreed], expected) => {
+    const { discount, pct } = discountFromTotal(sub, agreed);
+    expect(`${formatTetri(discount)} · ${formatPct(pct)}%`).toBe(expected);
+  });
+  it.each(INVALID_DISCOUNT_FROM_TOTAL_CASES)("rejects %s, %s", (sub, agreed) => {
+    expect(() => discountFromTotal(sub, agreed)).toThrow(RangeError);
+  });
+});
+
+describe("parseDiscountPct", () => {
+  it.each(PARSE_DISCOUNT_PCT_CASES)("%j → %s", (input, expected) => {
+    expect(String(parseDiscountPct(input))).toBe(expected);
+  });
+});

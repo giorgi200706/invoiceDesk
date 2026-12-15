@@ -9,7 +9,7 @@
  *   (no "ერთი"), 1 000 000 is "ერთი მილიონი".
  * - Fraction is read as an integer + denominator by its digit count:
  *   1 → "მეათედი", 2 → "მეასედი", 3 → "მეათასედი". "0,50" → "ნული მთელი ორმოცდაათი მეასედი".
- * - A zero fraction ("5,00") is left out → "ხუთი", same as ADR-4.
+ * - A zero fraction ("5,00") is left out → "ხუთი" (ADR-6).
  */
 
 import { numberToGeorgianWords } from "./numberToGeorgianWords";

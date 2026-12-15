@@ -6,7 +6,7 @@
  * rounding) and both "." and "," work as the decimal separator.
  * Range: 0 to 999 999 999.99, at most 2 decimals. "0" → "ნული ლარი და ნული თეთრი".
  * Nouns stay singular after numerals in Georgian: "ლარი", "თეთრი".
- * Both parts are always written, zero as "ნული" (ADR-7):
+ * Both parts are always written, zero as "ნული" (ADR-7b):
  *   "5" → "ხუთი ლარი და ნული თეთრი", "0.01" → "ნული ლარი და ერთი თეთრი".
  */
 

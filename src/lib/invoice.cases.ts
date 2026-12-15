@@ -43,12 +43,49 @@ export const DISCOUNT_CASES: ReadonlyArray<readonly [readonly [number, number], 
   [[4, 10], "0,00"],
   [[0, 20], "0,00"],
   [[123456789, 5], "61 728,39"],
+  [[228100, 7], "159,67"],
+  [[228100, 3.55], "80,98"], // 80,9755 → half up
+  [[10000, 12.5], "12,50"],
+  [[10000, 100], "100,00"],
 ];
 
 export const INVALID_DISCOUNT_CASES: ReadonlyArray<readonly [number, number]> = [
-  [10000, 15],
   [10000, -5],
+  [10000, 100.5],
+  [10000, 3.555],
+  [10000, NaN],
   [-100, 10],
   [10.5, 10],
 ];
 
+
+/** [[subtotal tetri, agreed total tetri], "discount · percent"] */
+export const DISCOUNT_FROM_TOTAL_CASES: ReadonlyArray<readonly [readonly [number, number], string]> = [
+  [[228100, 220000], "81,00 · 3,55%"],
+  [[10000, 9000], "10,00 · 10%"],
+  [[10000, 10000], "0,00 · 0%"],
+  [[10000, 0], "100,00 · 100%"],
+  [[30000, 20000], "100,00 · 33,33%"],
+  [[30000, 10000], "200,00 · 66,67%"],
+];
+
+export const INVALID_DISCOUNT_FROM_TOTAL_CASES: ReadonlyArray<readonly [number, number]> = [
+  [10000, 10001], // more than the subtotal
+  [10000, -1],
+  [0, 0],
+  [10000, 99.5],
+];
+
+/** [typed percent, parsed or "null"] */
+export const PARSE_DISCOUNT_PCT_CASES: ReadonlyArray<readonly [string, string]> = [
+  ["7", "7"],
+  ["3,5", "3.5"],
+  ["12.75", "12.75"],
+  [" 100 ", "100"],
+  ["0", "0"],
+  ["101", "null"],
+  ["3,555", "null"],
+  ["-5", "null"],
+  ["abc", "null"],
+  ["", "null"],
+];

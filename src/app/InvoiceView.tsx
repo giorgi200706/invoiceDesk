@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { amountToGeorgianWords } from "@/lib/amountToGeorgianWords";
-import { formatTetri, lineTotalTetri, priceToTetri, tetriToAmountString } from "@/lib/invoice";
+import { formatPct, formatTetri, lineTotalTetri, priceToTetri, tetriToAmountString } from "@/lib/invoice";
 import { documentCode, layoutInvoice } from "@/lib/invoiceLayout";
 import { LogoMark } from "./brand/Logo";
 import type { Invoice, Line, Party } from "./store";
@@ -263,14 +263,14 @@ function Totals({ inv }: { inv: Invoice }) {
   return (
     <div className="mt-4 flex flex-col items-end">
       <div className="w-[86mm] text-[11px] tabular-nums">
-        {inv.discountPct ? (
+        {inv.subtotalTetri && inv.subtotalTetri > inv.totalTetri ? (
           <>
             <div className="flex justify-between py-0.5">
               <span className="text-slate-600">ჯამი</span>
               <span>{formatTetri(sub)} ₾</span>
             </div>
             <div className="flex justify-between py-0.5">
-              <span className="text-slate-600">ფასდაკლება {inv.discountPct}%</span>
+              <span className="text-slate-600">ფასდაკლება {formatPct(inv.discountPct ?? 0)}%</span>
               <span>−{formatTetri(sub - inv.totalTetri)} ₾</span>
             </div>
           </>

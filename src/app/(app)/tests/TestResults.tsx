@@ -14,9 +14,12 @@ import {
   INVALID_DECIMAL_CASES,
   VALID_DECIMAL_CASES,
 } from "@/lib/decimalToGeorgianWords.cases";
-import { discountTetri, formatTetri, invoiceNumber, lineTotalTetri } from "@/lib/invoice";
+import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct } from "@/lib/invoice";
 import {
   DISCOUNT_CASES,
+  DISCOUNT_FROM_TOTAL_CASES,
+  INVALID_DISCOUNT_FROM_TOTAL_CASES,
+  PARSE_DISCOUNT_PCT_CASES,
   INVALID_DISCOUNT_CASES,
   INVALID_INVOICE_NUMBER_CASES,
   INVALID_LINE_CASES,
@@ -131,12 +134,27 @@ export function TestResults() {
       ),
     },
     {
-      title: "ფასდაკლება (5 / 10 / 20%)",
+      title: "ფასდაკლება (ნებისმიერი %)",
       results: runSuite(
         ([sub, pct]: readonly [number, number]) => formatTetri(discountTetri(sub, pct)),
         DISCOUNT_CASES,
         INVALID_DISCOUNT_CASES,
       ),
+    },
+    {
+      title: "ფასდაკლება შეთანხმებული ჯამიდან",
+      results: runSuite(
+        ([sub, agreed]: readonly [number, number]) => {
+          const { discount, pct } = discountFromTotal(sub, agreed);
+          return `${formatTetri(discount)} · ${formatPct(pct)}%`;
+        },
+        DISCOUNT_FROM_TOTAL_CASES,
+        INVALID_DISCOUNT_FROM_TOTAL_CASES,
+      ),
+    },
+    {
+      title: "ფასდაკლების % ველი",
+      results: runSuite((input: string) => String(parseDiscountPct(input)), PARSE_DISCOUNT_PCT_CASES, []),
     },
     {
       title: "ინვოისის ნომერი (თარიღი-ნომერი)",

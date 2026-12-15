@@ -12,6 +12,7 @@
  */
 
 import { discountTetri, invoiceNumber, lineTotalTetri } from "./invoice";
+import { MAX_INVOICE_LINES } from "./invoiceLayout";
 
 type Party = {
   id: string; kind: "company" | "person"; name: string; code: string;
@@ -245,8 +246,10 @@ export function generateDemoData(today: string, seed = 42): DemoData {
     if (PAIRS[main] && r() < 0.7) chosen.add(PAIRS[main]);
     if (r() < 0.35) chosen.add(weighted(Object.keys(baskets), (b) => baskets[b]));
 
-    const pool = available.filter((p) => chosen.has(meta.get(p.name)!.basket));
-    const nLines = Math.min(pool.length, type === "person" ? int(1, 4) : int(3, 8));
+    // ~4% of business orders are big restocks from the whole range: 2-page invoices, half of them at the 40-line maximum.
+    const restock = type !== "person" && r() < 0.04;
+    const pool = restock ? products.filter((p) => p.createdAt! <= date) : available.filter((p) => chosen.has(meta.get(p.name)!.basket));
+    const nLines = Math.min(pool.length, MAX_INVOICE_LINES, restock ? (r() < 0.5 ? MAX_INVOICE_LINES : int(12, 30)) : type === "person" ? int(1, 4) : int(3, 8));
     const picked = new Set<Product>();
     while (picked.size < nLines) picked.add(weighted(pool, (p) => meta.get(p.name)!.pop));
     if (picked.size === 0) continue;

@@ -51,14 +51,46 @@ export function invoiceNumber(isoDate: string, counter: number): string {
   return `${isoDate.replaceAll("-", "")}-${counter}`;
 }
 
-/** Discount choices offered on an invoice, in percent. 0 = none. */
+/** Quick discount buttons on an invoice, in percent (0 = none). Any 0–100 with up to 2 decimals is allowed. */
 export const DISCOUNTS = [0, 5, 10, 20] as const;
+
+/** Percent → hundredths of a percent (3.55 → 355). RangeError unless 0–100 with at most 2 decimals. */
+function pctHundredths(pct: number): number {
+  const h = Math.round(pct * 100);
+  if (!Number.isFinite(pct) || h < 0 || h > 10000 || Math.abs(h - pct * 100) > 1e-6) {
+    throw new RangeError(`Bad discount percent: ${pct}`);
+  }
+  return h;
+}
 
 /** Discount in tetri, rounded half up to the tetri: 10% of 0,05 ₾ (5 tetri) → 1 tetri. */
 export function discountTetri(subtotalTetri: number, pct: number): number {
-  if (!Number.isInteger(subtotalTetri) || subtotalTetri < 0 || !(DISCOUNTS as readonly number[]).includes(pct)) {
+  if (!Number.isInteger(subtotalTetri) || subtotalTetri < 0) {
     throw new RangeError(`Bad discount input: ${subtotalTetri}, ${pct}%`);
   }
-  return Math.floor((subtotalTetri * pct + 50) / 100);
+  return Math.floor((subtotalTetri * pctHundredths(pct) + 5000) / 10000);
 }
+
+/** Typed percent ("7", "3,5", "12.75") → number, null if not 0–100 with at most 2 decimals. */
+export function parseDiscountPct(input: string): number | null {
+  const m = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(input.trim());
+  if (!m) return null;
+  const pct = Number(`${m[1]}.${m[2] ?? "0"}`);
+  return pct <= 100 ? pct : null;
+}
+
+/**
+ * Agreed price → discount. The agreed total is kept exactly; the percent is
+ * only shown, rounded to 2 decimals (2 281,00 → 2 200,00 = 81,00 off = 3,55%).
+ */
+export function discountFromTotal(subtotalTetri: number, agreedTetri: number): { discount: number; pct: number } {
+  if (!Number.isInteger(subtotalTetri) || !Number.isInteger(agreedTetri) || agreedTetri < 0 || agreedTetri > subtotalTetri || subtotalTetri <= 0) {
+    throw new RangeError(`Bad agreed total: ${agreedTetri} of ${subtotalTetri}`);
+  }
+  const discount = subtotalTetri - agreedTetri;
+  return { discount, pct: Math.round((discount * 10000) / subtotalTetri) / 100 };
+}
+
+/** 3.5 → "3,5" (comma, like the money amounts). */
+export const formatPct = (pct: number) => String(pct).replace(".", ",");
 

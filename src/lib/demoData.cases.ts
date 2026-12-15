@@ -20,6 +20,12 @@ export const DEMO_CHECKS: Record<string, () => string> = {
       D.invoices.length >= 200 && D.invoices.length <= 260 &&
         D.invoices.every((i) => i.date >= "2026-01-01" && i.date <= DEMO_TODAY),
     ),
+  "has 2-page invoices, one at the 40-line maximum, none above": () =>
+    String(
+      D.invoices.some((i) => i.lines.length > 10) &&
+        D.invoices.some((i) => i.lines.length === 40) &&
+        D.invoices.every((i) => i.lines.length <= 40),
+    ),
   "invoice totals = lines − discount": () =>
     String(
       D.invoices.every((i) => {
