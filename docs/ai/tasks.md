@@ -3,20 +3,21 @@
 ## Now
 
 ## Next
-- Portfolio plan (in order): backup export/import → AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → Playwright e2e + custom domain → real users.
+- Portfolio plan (in order): AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → Playwright e2e + custom domain → real users.
 - User feedback on the invoice prototype.
 
 ## Backlog
 - Business analytics (user's ideas): returning vs one-time clients, client/product "drivers" (share of revenue, Pareto), products bought together, seasonality, clients who stopped buying. Demo data already has these patterns.
 - VAT (18%) option.
-- Data export/import (backup), later a backend + accounts.
+- Later: a backend + accounts (sync between devices).
 - Logo on the invoice. Demo data with a few drafts/cancelled invoices.
-- From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name. From the QA report: CSV export of the list; `/words` and `/tests` pages are Georgian-only; on a failed save, highlight and focus the bad invoice line.
+- From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name. From the QA report: `/words` and `/tests` pages are Georgian-only; on a failed save, highlight and focus the bad invoice line.
 - Direct PDF download/email send (now: print dialog).
 - Georgian web font: Geist has no Georgian glyphs, Georgian text uses the system font.
 - Maybe: redirect page for the old `/en/` address (404 since ADR-20); install hint for Safari/iPhone (no install prompt there).
 
 ## Done
+- 2026-12-15: Backup (ADR-25): JSON download/restore (replace, safety copy first), invoice list CSV, customers/products CSV export + import with a skipped-row report, reminder banner after 7 days without a backup, ⌘K "Download backup".
 - 2026-12-15 (QA report fixes): Georgian keyboard off by default in EN/RU; "Issue" and "Mark as paid" open a confirm step on the page (no browser popup: some browsers auto-accept those); Print's "Issue it now?" says it locks; language switch updates `?lang=`; invoice list shows 50 at a time ("Show more") + "Clear filters"; note that the sheet is always Georgian; product field hint.
 - 2026-12-15: Invoice user stories (product.md). Correct button, print as draft (watermark), mark as paid / unpaid, status filter, dashboard "Waiting for payment" + drafts, form kept while typing, "+ New product" in the form, negative money format fixed (ADR-24).
 - 2026-12-15: Drafts (edit, delete), Issue, cancel with a reason (amount becomes 0, number kept, printed note); statuses in the list (ADR-23).

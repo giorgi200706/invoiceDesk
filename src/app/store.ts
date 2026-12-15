@@ -92,8 +92,25 @@ export function update(fn: (d: Data) => Data) {
   const next = fn(prev);
   next.customers = stampCreated(next.customers, prev.customers, (c) => c.code);
   next.products = stampCreated(next.products, prev.products, (p) => p.name);
+  save(next);
+}
+
+function save(next: Data) {
   if (isDemo()) demoData = next;
   else localStorage.setItem(KEY, JSON.stringify(next));
+  listeners.forEach((l) => l());
+}
+
+/** Restore from a backup (ADR-25): replaces everything, as is (no createdAt stamping). Demo mode: memory only. */
+export const replaceAll = (data: Data) => save(data);
+
+const BACKUP_KEY = "kvitari-last-backup";
+/** YYYY-MM-DD of the last JSON backup download in this browser, null = never. */
+export const lastBackup = () => localStorage.getItem(BACKUP_KEY);
+/** lastBackup() as React state, so the banner and "Last backup" update right after a download. */
+export const useLastBackup = () => useSyncExternalStore(subscribe, lastBackup, () => null);
+export function markBackedUp() {
+  localStorage.setItem(BACKUP_KEY, todayIso());
   listeners.forEach((l) => l());
 }
 

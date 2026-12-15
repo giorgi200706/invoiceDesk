@@ -92,3 +92,9 @@ From the invoice user stories (product.md):
 - Print/PDF on a draft asks: "Issue and print" or "Print as draft". A draft prints with a big grey "მონახაზი" watermark, so it can't pass for a real invoice.
 - Issued invoices are unpaid until "Mark as paid" (with a date, never before the invoice date; can be undone). The dashboard shows "Waiting for payment" and the number of drafts. Invoices saved before this count as unpaid. The demo marks invoices paid 3–16 days after their date.
 - The new-invoice form lives in sessionStorage until saved, so leaving the page loses nothing; "Start over" clears it. "+ New product" adds a product from inside the form and refuses a name already in the list.
+
+## ADR-25: Backup = JSON file, restore replaces; CSV for spreadsheets (2026-12-15)
+Data lives in one browser (ADR-7), so clearing site data wipes a business. User's choices:
+- JSON backup `{app: "invoice-desk", version, exportedAt, data}` holds everything. Restore **replaces** all data after an on-page confirm with counts; the current data is downloaded first, so a wrong restore can be undone. No merge (invoice numbers and the counter make it error-prone). Every field is checked before anything is written; the counter is raised to the highest invoice number (ADR-8). A newer `version` is refused.
+- CSV: invoice list out (the rows the filters show); customers and products out and in. Import upserts (customers by ID code, products by name), validates each row like the forms and skips bad rows with a report. CSV can't restore a whole business (no seller, lines, counter). Writes "," + UTF-8 BOM; reads "," or ";". Cells that Excel would run as formulas get a leading `'`.
+- Reminder banner when there are invoices and no JSON backup in 7+ days (`kvitari-last-backup`); "Later" hides it for the session; never in demo mode.

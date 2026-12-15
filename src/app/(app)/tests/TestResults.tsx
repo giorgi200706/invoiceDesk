@@ -49,6 +49,8 @@ import { georgianToLatin, latinToGeorgian } from "@/lib/georgianLayout";
 import { GEORGIAN_TO_LATIN_CASES, LATIN_TO_GEORGIAN_CASES } from "@/lib/georgianLayout.cases";
 import { diffToMarkup } from "@/lib/textDiff";
 import { DIFF_CASES } from "@/lib/textDiff.cases";
+import { parseCsv } from "@/lib/csv";
+import { BACKUP_CASES, BACKUP_CHECKS, CSV_PARSE_CASES } from "@/lib/backup.cases";
 import { INVALID_CASES, VALID_CASES } from "@/lib/numberToGeorgianWords.cases";
 
 type Result = { input: string; expected: string; actual: string; pass: boolean };
@@ -250,6 +252,13 @@ export function TestResults() {
         DIFF_CASES,
         [],
       ),
+    },
+    {
+      title: "სარეზერვო ასლი: JSON აღდგენა, CSV, შეხსენება",
+      results: [
+        ...runSuite((input: string) => JSON.stringify(parseCsv(input)), CSV_PARSE_CASES, []),
+        ...runSuite((name: string) => BACKUP_CHECKS[name](), BACKUP_CASES, []),
+      ],
     },
     {
       title: "რიცხვი სიტყვებით (1–1000)",

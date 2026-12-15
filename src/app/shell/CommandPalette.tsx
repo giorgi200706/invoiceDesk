@@ -6,6 +6,7 @@ import { latinToGeorgian } from "@/lib/georgianLayout";
 import { useT } from "../../i18n/LanguageProvider";
 import { useGeorgianMode } from "../GeorgianMode";
 import { toggleTheme } from "../theme/ThemeToggle";
+import { downloadBackup } from "../Backup";
 import { openDemo, useData } from "../store";
 import { go, openInvoice, type Tab } from "./nav";
 
@@ -28,6 +29,7 @@ export type PaletteLabels = {
   toggleTheme: string;
   toggleGeorgian: string;
   loadDemo: string;
+  downloadBackup: string;
   /** Appended to hint rows, e.g. "↑↓ · Enter · Esc" */
   hints: string;
 };
@@ -137,6 +139,7 @@ function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: 
         id: "a-ka", label: labels.toggleGeorgian, hint: georgian ? t.keyboard.on : t.keyboard.off,
         keys: labels.toggleGeorgian + " ქა EN keyboard", run: () => setGeorgian(!georgian),
       },
+      ...(data ? [{ id: "a-backup", label: labels.downloadBackup, keys: labels.downloadBackup + " backup export", run: () => downloadBackup(data) }] : []),
       {
         id: "a-demo", label: labels.loadDemo, keys: labels.loadDemo + " demo test data",
         run: openDemo,

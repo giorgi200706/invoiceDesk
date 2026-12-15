@@ -13,6 +13,8 @@ import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
 import { amountNow, cancel, counterOf, deleteDraft, editDraft, isDraft, issue, setPaid, statusOf, type Status } from "@/lib/invoiceStatus";
 import { formatDisplayDate } from "@/lib/calendar";
 import { buildIndex, searchIndex } from "@/lib/search";
+import { BackupBanner, BackupCard, downloadCsv } from "./Backup";
+import { invoicesTable } from "@/lib/backup";
 import { Combobox } from "./Combobox";
 import { Dashboard } from "./Dashboard";
 import { DatePicker } from "./DatePicker";
@@ -237,6 +239,8 @@ export function InvoiceApp() {
 
   if (!data) return null;
 
+  // Not in demo mode (?demo=1: data in memory only, nothing to lose).
+  const banner = new URLSearchParams(location.search).get("demo") !== "1" && <BackupBanner data={data} />;
   const viewing = invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
   if (viewing && editing === viewing.number && isDraft(viewing)) {
     return (
@@ -259,6 +263,7 @@ export function InvoiceApp() {
   if (viewing) {
     return (
       <main className="flex flex-col gap-4 p-4 print:p-0">
+        {banner}
         <PrintActions inv={viewing} />
         {lang !== "ka" && <p className="text-xs opacity-60 print:hidden">{t.app.status.sheetGeorgian}</p>}
         <StatusBar inv={viewing} replacedBy={data.invoices.find((i) => i.corrects === viewing.number)?.number} onEdit={() => setEditing(viewing.number)} />
@@ -272,6 +277,7 @@ export function InvoiceApp() {
 
   return (
     <main className={`mx-auto flex w-full flex-col gap-6 px-4 py-8 ${tab === "dashboard" ? "max-w-6xl" : "max-w-4xl"}`}>
+      {banner}
       {/* The dashboard has its own gradient heading */}
       {tab !== "dashboard" && <h1 className="text-2xl font-semibold tracking-tight">{t.app.titles[tab]}</h1>}
       {tab === "dashboard" && <Dashboard data={data} locale={lang} t={t.dashboard} />}
@@ -291,7 +297,7 @@ export function InvoiceApp() {
       )}
       {tab === "customers" && <Customers data={data} />}
       {tab === "products" && <Products data={data} />}
-      {tab === "me" && <Me seller={data.seller} />}
+      {tab === "me" && <Me data={data} />}
     </main>
   );
 }
@@ -378,8 +384,9 @@ const cleanParty = (p: Party): Party => ({
 
 /* ---------- my data ---------- */
 
-function Me({ seller }: { seller: Party | null }) {
+function Me({ data }: { data: Data }) {
   const { t } = useT();
+  const seller = data.seller;
   const [p, setP] = useState<Party>(seller ?? emptyParty());
   const [saved, setSaved] = useState(false);
   const [tried, setTried] = useState(false);
@@ -398,6 +405,7 @@ function Me({ seller }: { seller: Party | null }) {
         {tried && !partyOk(p, true) && <span role="alert" className="text-sm text-red-600">{t.app.fixFields}</span>}
         {saved && <span className="text-sm text-green-600">{t.app.saved}</span>}
       </div>
+      <BackupCard data={data} />
     </section>
   );
 }
@@ -919,6 +927,7 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
       <div className="flex flex-wrap items-baseline gap-3 text-sm">
         <span className="opacity-70">{fmt(t.app.list.found, { n: rows.length, sum: formatTetri(sum) })}</span>
         {filtering && <button className="text-blue-600 hover:underline" onClick={clear}>{t.app.list.clearFilters}</button>}
+        {rows.length > 0 && <button className="text-blue-600 hover:underline" onClick={() => downloadCsv(`invoices-${todayIso()}.csv`, invoicesTable(rows))}>{t.app.list.exportCsv}</button>}
       </div>
       {/* Phones: one card per invoice and sort buttons; the table needs more width than a phone has. */}
       <div className="flex items-center gap-3 text-sm sm:hidden">
