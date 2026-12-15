@@ -82,3 +82,13 @@ User wants any discount and, after agreeing a price with the buyer (2 281 → 2 
 
 ## ADR-22: Editing a product price leaves saved invoices unchanged (2026-12-15)
 "Edit price" changes the product only; invoice lines keep their own price. An invoice whose prices differ from today's product prices shows an amber on-screen note listing them (never printed, never in the PDF). Products are matched by name.
+
+## ADR-23: Drafts, issued and cancelled invoices (2026-12-15)
+Numbers are never reused or lost. A saved invoice is a draft: it can be edited (same counter; the date part follows a new date) or deleted (deleting the newest draft frees its number). "Issue" locks it (Print/PDF ask first, ADR-24): an issued invoice is never edited or deleted, only cancelled. User's choice: a simple cancel, no credit note (a minus invoice was too heavy for small freelancers). The cancelled invoice keeps its number and old amount, shows "0,00 ₾ after cancel", a red stamp with the date and the reason (required), and counts as 0 everywhere. Invoices saved before this count as issued. Credit notes may come back if VAT payers need them (ask an accountant).
+
+## ADR-24: Correct, print as draft, paid/unpaid, form kept while typing (2026-12-15)
+From the invoice user stories (product.md):
+- "Correct" on an issued invoice = cancel it (reason "შესწორებულია, ცვლის ახალი ინვოისი") + a new draft with the same content (lines, prices, exact total), dated today, linked both ways by `corrects`.
+- Print/PDF on a draft asks: "Issue and print" or "Print as draft". A draft prints with a big grey "მონახაზი" watermark, so it can't pass for a real invoice.
+- Issued invoices are unpaid until "Mark as paid" (with a date, never before the invoice date; can be undone). The dashboard shows "Waiting for payment" and the number of drafts. Invoices saved before this count as unpaid. The demo marks invoices paid 3–16 days after their date.
+- The new-invoice form lives in sessionStorage until saved, so leaving the page loses nothing; "Start over" clears it. "+ New product" adds a product from inside the form and refuses a name already in the list.

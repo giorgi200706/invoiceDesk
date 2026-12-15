@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { sanitizeAmountInput } from "@/lib/amountToGeorgianWords";
-import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, priceToTetri } from "@/lib/invoice";
+import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, priceToTetri, tetriToAmountString } from "@/lib/invoice";
 import { type ValidationError, validateCode, validateEmail, validateIban, validateName, validatePhone } from "@/lib/validate";
 import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
 import { TextArea, TextInput } from "./GeorgianMode";
 import { InvoiceView, printInvoice, type InvoiceStyle } from "./InvoiceView";
 import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
+import { amountNow, cancel, counterOf, deleteDraft, editDraft, isDraft, issue, setPaid, statusOf, type Status } from "@/lib/invoiceStatus";
 import { formatDisplayDate } from "@/lib/calendar";
 import { buildIndex, searchIndex } from "@/lib/search";
 import { Combobox } from "./Combobox";
@@ -41,19 +43,35 @@ const btn2 = "rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-1
  * Back, Print and PDF. Both Print and PDF open the browser's print dialog, so a click
  * first asks for the style: in color, or black and white (saves ink when printing).
  */
-function PrintActions({ fileName }: { fileName: string }) {
+function PrintActions({ inv }: { inv: Invoice }) {
   const { t } = useT();
   const [picking, setPicking] = useState<"print" | "pdf" | null>(null);
+  // A draft first asks: issue it now, or print it as a draft (watermark) just to check (ADR-24).
+  const [issueIt, setIssueIt] = useState<boolean | null>(null);
+  const draft = isDraft(inv);
+  const toggle = (k: "print" | "pdf") => {
+    setPicking(picking === k ? null : k);
+    setIssueIt(null);
+  };
   const run = (style: InvoiceStyle) => {
     setPicking(null);
-    printInvoice(style, fileName);
+    setIssueIt(null);
+    // flushSync: the sheet must lose its DRAFT mark before the print dialog takes the picture
+    if (draft && issueIt) flushSync(() => update((d) => issue(d, inv.number)));
+    printInvoice(style, fmt(t.app.fileName, { n: inv.number }));
   };
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden">
       <button className={btn2} onClick={() => go("list")}>{t.app.back}</button>
-      <button className={btn2} aria-expanded={picking === "print"} onClick={() => setPicking(picking === "print" ? null : "print")}>{t.app.print}</button>
-      <button className={btn} title={t.app.pdfHint} aria-expanded={picking === "pdf"} onClick={() => setPicking(picking === "pdf" ? null : "pdf")}>{t.app.savePdf}</button>
-      {picking ? (
+      <button className={btn2} aria-expanded={picking === "print"} onClick={() => toggle("print")}>{t.app.print}</button>
+      <button className={btn} title={t.app.pdfHint} aria-expanded={picking === "pdf"} onClick={() => toggle("pdf")}>{t.app.savePdf}</button>
+      {picking && draft && issueIt === null ? (
+        <div role="group" aria-label={t.app.status.chooseIssue} className="flex flex-wrap items-center gap-2">
+          <span className="text-sm">{t.app.status.chooseIssue}</span>
+          <button className={btn2} autoFocus onClick={() => setIssueIt(true)}>{t.app.status.issuePrint}</button>
+          <button className={btn2} onClick={() => setIssueIt(false)}>{t.app.status.printDraft}</button>
+        </div>
+      ) : picking ? (
         <div role="group" aria-label={t.app.chooseStyle} className="flex flex-wrap items-center gap-2">
           <span className="text-sm">{t.app.chooseStyle}</span>
           <button className={btn2} autoFocus onClick={() => run("color")}>{t.app.styleColor}</button>
@@ -61,6 +79,85 @@ function PrintActions({ fileName }: { fileName: string }) {
         </div>
       ) : (
         <span className="text-xs opacity-60">{t.app.printPlainHint}</span>
+      )}
+    </div>
+  );
+}
+
+/** On-screen state of a saved invoice and what can be done with it (ADR-23). Never printed. */
+// Printed on the (Georgian) invoice when "Correct" cancels it.
+const CORRECTED_REASON = "შესწორებულია, ცვლის ახალი ინვოისი";
+
+function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedBy?: string; onEdit: () => void }) {
+  const { t, lang } = useT();
+  const [payDate, setPayDate] = useState(todayIso);
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState("");
+  const s = t.app.status;
+  const box = "flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm print:hidden";
+  const link = (n: string) => <button className="font-medium text-blue-600 hover:underline" onClick={() => openInvoice(n)}>{n}</button>;
+  if (isDraft(inv)) {
+    return (
+      <div className={`${box} border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40`}>
+        <span className="min-w-0 flex-1 basis-64">{s.draftNote}{inv.corrects && <> · {s.replaces} {link(inv.corrects)}</>}</span>
+        <button className={btn2} onClick={onEdit}>{t.app.edit}</button>
+        <button className={btn2} onClick={() => update((d) => issue(d, inv.number))}>{s.issue}</button>
+        <button className="text-sm text-red-600 hover:underline" onClick={() => {
+          if (!confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) return;
+          update((d) => deleteDraft(d, inv.number));
+          go("list");
+        }}>{t.app.delete}</button>
+      </div>
+    );
+  }
+  if (inv.cancelledOn) {
+    return (
+      <div className={`${box} border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40`}>
+        <span className="min-w-0 flex-1 basis-64">
+          {fmt(s.cancelledNote, { date: formatDisplayDate(inv.cancelledOn, lang), was: formatTetri(inv.totalTetri) })}
+          {inv.cancelReason && <> {s.reason}: <b>{inv.cancelReason}</b></>}
+          {replacedBy && <> · {s.replacedBy} {link(replacedBy)}</>}
+        </span>
+      </div>
+    );
+  }
+  // "Correct" = cancel + a new draft with the same content, to fix (ADR-24).
+  const correct = () => {
+    if (!confirm(fmt(s.correctConfirm, { n: inv.number }))) return;
+    update((d) => cancel(d, inv.number, CORRECTED_REASON, todayIso()));
+    startCorrection(inv);
+  };
+  const doCancel = () => {
+    if (!reason.trim()) return;
+    update((d) => cancel(d, inv.number, reason, todayIso()));
+    setCancelling(false);
+  };
+  return (
+    <div className={`${box} ${inv.paidOn ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40" : "border-gray-200 dark:border-gray-800"}`}>
+      <span className="min-w-0 flex-1 basis-64">
+        {inv.paidOn ? fmt(s.paidOn, { date: formatDisplayDate(inv.paidOn, lang) }) : s.issuedNote}
+        {inv.corrects && <> · {s.replaces} {link(inv.corrects)}</>}
+      </span>
+      {inv.paidOn ? (
+        <button className={btn2} onClick={() => update((d) => setPaid(d, inv.number, null))}>{s.markUnpaid}</button>
+      ) : (
+        <span className="flex items-center gap-2">
+          <span className="w-44"><DatePicker className={input} value={payDate} min={inv.date} onChange={setPayDate} aria-label={s.paidDate} locale={lang} labels={t.datePicker} /></span>
+          <button className={btn} onClick={() => update((d) => setPaid(d, inv.number, payDate || todayIso()))}>{s.markPaid}</button>
+        </span>
+      )}
+      <button className={btn2} onClick={correct}>{s.correct}</button>
+      {!cancelling && <button className="text-sm text-red-600 hover:underline" onClick={() => setCancelling(true)}>{s.cancel}</button>}
+      {cancelling && (
+        <div className="flex basis-full flex-wrap items-end gap-2 border-t border-gray-200 pt-2 dark:border-gray-800">
+          <div className="min-w-0 flex-1 basis-56">
+            <Field label={fmt(s.cancelAsk, { n: inv.number, was: formatTetri(inv.totalTetri) })}>
+              <TextInput className={input} autoFocus value={reason} placeholder={s.reasonPlaceholder} onChange={(e) => setReason(e.target.value)} onKeyDown={(e) => e.key === "Enter" && doCancel()} />
+            </Field>
+          </div>
+          <button className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40" disabled={!reason.trim()} onClick={doCancel}>{s.cancelConfirmButton}</button>
+          <button className={btn2} onClick={() => setCancelling(false)}>{t.app.back}</button>
+        </div>
       )}
     </div>
   );
@@ -121,15 +218,34 @@ export function InvoiceApp() {
   const data = useData();
   const { t, lang } = useT();
   const { tab, invoice } = useRoute();
-  const [draftFrom, setDraftFrom] = useState<Invoice | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
 
   if (!data) return null;
 
   const viewing = invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
+  if (viewing && editing === viewing.number && isDraft(viewing)) {
+    return (
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
+        <h1 className="text-2xl font-semibold tracking-tight">{fmt(t.app.status.editTitle, { n: viewing.number })}</h1>
+        <NewInvoice
+          key={"edit-" + viewing.number}
+          data={data}
+          editing={viewing}
+          onCancel={() => setEditing(null)}
+          onSaved={(inv) => {
+            setEditing(null);
+            openInvoice(inv.number);
+          }}
+          goMe={() => go("me")}
+        />
+      </main>
+    );
+  }
   if (viewing) {
     return (
       <main className="flex flex-col gap-4 p-4 print:p-0">
-        <PrintActions fileName={fmt(t.app.fileName, { n: viewing.number })} />
+        <PrintActions inv={viewing} />
+        <StatusBar inv={viewing} replacedBy={data.invoices.find((i) => i.corrects === viewing.number)?.number} onEdit={() => setEditing(viewing.number)} />
         <PriceChanges inv={viewing} products={data.products} />
         <FitToWidth>
           <InvoiceView inv={viewing} />
@@ -145,13 +261,8 @@ export function InvoiceApp() {
       {tab === "dashboard" && <Dashboard data={data} locale={lang} t={t.dashboard} />}
       {tab === "new" && (
         <NewInvoice
-          key={draftFrom?.number ?? "blank"}
           data={data}
-          from={draftFrom}
-          onSaved={(inv) => {
-            setDraftFrom(null);
-            openInvoice(inv.number);
-          }}
+          onSaved={(inv) => openInvoice(inv.number)}
           goMe={() => go("me")}
         />
       )}
@@ -159,10 +270,7 @@ export function InvoiceApp() {
         <InvoiceList
           data={data}
           open={(inv) => openInvoice(inv.number)}
-          copy={(inv) => {
-            setDraftFrom(inv);
-            go("new");
-          }}
+          copy={(inv) => startCopy(inv, data.products)}
         />
       )}
       {tab === "customers" && <Customers data={data} />}
@@ -292,21 +400,120 @@ const lineFromProducts = (l: Line, products: Product[]): Line => {
   return p ? { ...l, unit: p.unit, price: p.price } : { ...blankLine(), qty: l.qty };
 };
 
-function NewInvoice({ data, from, onSaved, goMe }: {
-  data: Data; from: Invoice | null; onSaved: (inv: Invoice) => void; goMe: () => void;
+/** Add a missing product without leaving the invoice; it goes into the product list and onto the invoice. */
+function QuickProduct({ products, full, onAdded }: { products: Product[]; full: boolean; onAdded: (p: Product) => void }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState("ც");
+  const [price, setPrice] = useState("");
+  const exists = products.some((p) => p.name === name.trim());
+  const ok = name.trim() !== "" && !exists && unit.trim() !== "" && priceToTetri(price) !== null;
+  if (!open) {
+    return (
+      <button className="self-start text-sm text-blue-600 hover:underline disabled:opacity-40" disabled={full} title={t.app.invoice.newProductHint} onClick={() => setOpen(true)}>
+        {t.app.invoice.newProduct}
+      </button>
+    );
+  }
+  const add = () => {
+    if (!ok) return;
+    const p: Product = { id: newId(), name: name.trim(), unit: unit.trim(), price };
+    update((d) => ({ ...d, products: [...d.products, p] }));
+    onAdded(p);
+    setName("");
+    setPrice("");
+    setOpen(false);
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3 dark:border-gray-800">
+      <div className="grid grid-cols-[minmax(0,1fr)_5rem] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_auto_auto]">
+        <Field label={t.app.products.name} error={exists ? t.app.invoice.productExists : undefined}>
+          <TextInput className={input} autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-invalid={exists} />
+        </Field>
+        <Field label={t.app.products.unit}><TextInput className={input} value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
+        <Field label={t.app.products.price}><NumberInput className={input} value={price} onChange={(e) => setPrice(sanitizeAmountInput(e.target.value))} onKeyDown={(e) => e.key === "Enter" && add()} /></Field>
+        <button className={btn} disabled={!ok} onClick={add}>{t.app.products.add}</button>
+        <button className={btn2} onClick={() => setOpen(false)}>{t.app.cancel}</button>
+      </div>
+    </div>
+  );
+}
+
+/** The invoice form as typed. Outside edit mode it lives in sessionStorage until saved, so leaving the page loses nothing (ADR-24). */
+type FormState = {
+  date: string; buyer: Party; lines: Line[]; note: string;
+  discMode: "pct" | "total"; pctText: string; totalText: string;
+  corrects?: string; // made by "Correct": the cancelled invoice this one replaces
+};
+const formKey = () => "invoice-desk:form" + (new URLSearchParams(location.search).get("demo") === "1" ? ":demo" : "");
+const blankForm = (): FormState => ({
+  date: todayIso(), buyer: emptyParty(), lines: [blankLine()], note: "", discMode: "pct", pctText: "", totalText: "",
+});
+function loadForm(): FormState {
+  try {
+    const raw = sessionStorage.getItem(formKey());
+    return raw ? { ...blankForm(), ...JSON.parse(raw) } : blankForm();
+  } catch {
+    return blankForm();
+  }
+}
+const saveForm = (f: FormState) => sessionStorage.setItem(formKey(), JSON.stringify(f));
+
+/** The discount as saved. An agreed total (its % is rounded) reopens as that total, so it stays to the tetri. */
+function discountOf(inv: Invoice): Pick<FormState, "discMode" | "pctText" | "totalText"> {
+  const sub = inv.subtotalTetri;
+  const agreed = sub !== undefined && sub > inv.totalTetri && discountTetri(sub, inv.discountPct ?? 0) !== sub - inv.totalTetri;
+  return agreed
+    ? { discMode: "total", pctText: "", totalText: tetriToAmountString(inv.totalTetri) }
+    : { discMode: "pct", pctText: inv.discountPct ? formatPct(inv.discountPct) : "", totalText: "" };
+}
+const sameContent = (inv: Invoice) => ({ buyer: { ...inv.buyer }, lines: inv.lines.map((l) => ({ ...l })), note: inv.note, ...discountOf(inv) });
+
+/** "Copy as new": today's date and today's prices. */
+function startCopy(inv: Invoice, products: Product[]) {
+  saveForm({
+    ...blankForm(), buyer: { ...inv.buyer }, note: inv.note,
+    lines: inv.lines.slice(0, MAX_INVOICE_LINES).map((l) => lineFromProducts(l, products)),
+    pctText: inv.discountPct ? formatPct(inv.discountPct) : "",
+  });
+  go("new");
+}
+
+/** "Correct": the cancelled invoice's lines, prices and total, dated today, ready to fix. */
+function startCorrection(inv: Invoice) {
+  saveForm({ ...blankForm(), ...sameContent(inv), corrects: inv.number });
+  go("new");
+}
+
+/**
+ * New invoice (kept while typing, see FormState), or (`editing`) a draft opened again:
+ * then its date, line prices and exact total stay as saved.
+ */
+function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
+  data: Data; editing?: Invoice; onSaved: (inv: Invoice) => void; onCancel?: () => void; goMe: () => void;
 }) {
   const { t, lang } = useT();
-  const [date, setDate] = useState(todayIso);
-  const [buyer, setBuyer] = useState<Party>(from ? { ...from.buyer } : emptyParty());
-  const [lines, setLines] = useState<Line[]>(() =>
-    from ? from.lines.slice(0, MAX_INVOICE_LINES).map((l) => lineFromProducts(l, data.products)) : [blankLine()],
-  );
-  const [note, setNote] = useState(from?.note ?? "");
+  const [init] = useState<FormState>(() => (editing ? { date: editing.date, ...sameContent(editing) } : loadForm()));
+  const [date, setDate] = useState(init.date);
+  const [buyer, setBuyer] = useState<Party>(init.buyer);
+  const [lines, setLines] = useState<Line[]>(init.lines);
+  const [note, setNote] = useState(init.note);
   // Discount: a percent (quick buttons or typed), or the agreed total, which then gives the percent.
-  const [discMode, setDiscMode] = useState<"pct" | "total">("pct");
-  const [pctText, setPctText] = useState(from?.discountPct ? formatPct(from.discountPct) : "");
-  const [totalText, setTotalText] = useState("");
+  const [discMode, setDiscMode] = useState<"pct" | "total">(init.discMode);
+  const [pctText, setPctText] = useState(init.pctText);
+  const [totalText, setTotalText] = useState(init.totalText);
+  const [corrects, setCorrects] = useState(editing ? editing.corrects : init.corrects);
   const [tried, setTried] = useState(false);
+  useEffect(() => {
+    if (!editing) saveForm({ date, buyer, lines, note, discMode, pctText, totalText, corrects });
+  }, [editing, date, buyer, lines, note, discMode, pctText, totalText, corrects]);
+  const startOver = () => {
+    const b = blankForm();
+    setDate(b.date); setBuyer(b.buyer); setLines(b.lines); setNote(b.note);
+    setDiscMode(b.discMode); setPctText(b.pctText); setTotalText(b.totalText); setCorrects(undefined); setTried(false);
+  };
+  const touched = !!corrects || !!note || !!buyer.name || lines.some((l) => l.name);
 
   if (!data.seller) {
     return (
@@ -335,7 +542,7 @@ function NewInvoice({ data, from, onSaved, goMe }: {
   const productOf = (l: Line) => data.products.find((p) => p.name === l.name) ?? null;
   const linesOk = lines.every((l, i) => productOf(l) !== null && totals[i] !== null);
   const ok = partyOk(buyer) && linesOk && !discountError && /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const nextNumber = invoiceNumber(date || todayIso(), data.counter + 1);
+  const nextNumber = invoiceNumber(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayIso(), editing ? counterOf(editing.number) : data.counter + 1);
 
   const setLine = (i: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -351,9 +558,7 @@ function NewInvoice({ data, from, onSaved, goMe }: {
     const buyerClean = cleanParty(buyer);
     let saved = null as Invoice | null;
     update((d) => {
-      const counter = d.counter + 1;
-      const inv: Invoice = {
-        number: invoiceNumber(date, counter),
+      const fields = {
         date,
         seller: d.seller!,
         buyer: buyerClean,
@@ -362,14 +567,24 @@ function NewInvoice({ data, from, onSaved, goMe }: {
         subtotalTetri: subtotal,
         discountPct,
         note,
+        ...(corrects ? { corrects } : {}),
       };
-      saved = inv;
       // Remember the customer (by ID code) so it is never typed twice. Products are only
       // picked from the list, so the list itself doesn't change here.
       const customers = [...d.customers.filter((c) => c.code !== buyerClean.code), buyerClean];
+      if (editing) {
+        const r = editDraft(d, editing.number, fields);
+        saved = r.inv;
+        return { ...r.data, customers };
+      }
+      const counter = d.counter + 1;
+      const inv: Invoice = { ...fields, number: invoiceNumber(date, counter), status: "draft" };
+      saved = inv;
       return { ...d, counter, invoices: [inv, ...d.invoices], customers };
     });
-    if (saved) onSaved(saved);
+    if (!saved) return;
+    if (!editing) sessionStorage.removeItem(formKey());
+    onSaved(saved);
   };
 
   return (
@@ -379,7 +594,13 @@ function NewInvoice({ data, from, onSaved, goMe }: {
           <DatePicker className={input} value={date} onChange={setDate} aria-label={t.app.invoice.date} locale={lang} labels={t.datePicker} />
         </Field>
         <div className="text-sm">{t.app.invoice.number}: <b>{nextNumber}</b></div>
+        {!editing && touched && <button className="ml-auto text-sm opacity-70 hover:opacity-100 hover:underline" onClick={startOver}>{t.app.invoice.startOver}</button>}
       </div>
+      {corrects && (
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950/40">
+          {fmt(t.app.status.correctsNote, { n: corrects })}
+        </p>
+      )}
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
@@ -470,6 +691,18 @@ function NewInvoice({ data, from, onSaved, goMe }: {
             </span>
           )}
         </div>
+        <QuickProduct
+          products={data.products}
+          full={lines.length >= MAX_INVOICE_LINES && lines.every((l) => l.name)}
+          onAdded={(p) =>
+            setLines((ls) => {
+              // Fill the first empty line, else add one.
+              const i = ls.findIndex((l) => !l.name);
+              const line = { name: p.name, unit: p.unit, qty: i >= 0 ? ls[i].qty : "1", price: p.price };
+              return i >= 0 ? ls.map((l, j) => (j === i ? line : l)) : [...ls, line];
+            })
+          }
+        />
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <span id="discount-label" className="text-xs text-slate-600 dark:text-slate-300">{t.app.invoice.discount}</span>
@@ -551,7 +784,8 @@ function NewInvoice({ data, from, onSaved, goMe }: {
       </Field>
 
       <div className="flex items-center gap-3">
-        <button className={btn} onClick={save}>{t.app.invoice.saveAndView}</button>
+        <button className={btn} onClick={save}>{editing ? t.app.status.saveDraft : t.app.invoice.saveAndView}</button>
+        {onCancel && <button className={btn2} onClick={onCancel}>{t.app.cancel}</button>}
         {tried && !ok && (
           <span role="alert" className="text-sm text-red-600">
             {!partyOk(buyer) ? t.app.fixFields : t.app.invoice.pickAllLines}
@@ -572,6 +806,7 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
   const [sort, setSort] = useState<{ by: "date" | "amount"; dir: "asc" | "desc" }>({ by: "date", dir: "desc" });
+  const [status, setStatus] = useState<Status | "">("");
 
   const needle = q.trim().toLowerCase();
   const minT = min ? priceToTetri(min) : null;
@@ -583,17 +818,39 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
     (!from || inv.date >= from) &&
     (!to || inv.date <= to) &&
     (minT === null || inv.totalTetri >= minT) &&
-    (maxT === null || inv.totalTetri <= maxT),
+    (maxT === null || inv.totalTetri <= maxT) &&
+    (!status || statusOf(inv) === status),
   );
   // Same date → by running counter (the N in YYYYMMDD-N), so the order is the order of issue.
-  const counterOf = (inv: Invoice) => Number(inv.number.split("-")[1]) || 0;
+  const byCounter = (a: Invoice, b: Invoice) => counterOf(a.number) - counterOf(b.number);
   const sign = sort.dir === "asc" ? 1 : -1;
   rows.sort((a, b) =>
     sign * (sort.by === "amount"
-      ? a.totalTetri - b.totalTetri || a.date.localeCompare(b.date) || counterOf(a) - counterOf(b)
-      : a.date.localeCompare(b.date) || counterOf(a) - counterOf(b)),
+      ? amountNow(a) - amountNow(b) || a.date.localeCompare(b.date) || byCounter(a, b)
+      : a.date.localeCompare(b.date) || byCounter(a, b)),
   );
-  const sum = rows.reduce((s, r) => s + r.totalTetri, 0);
+  // Drafts are not money yet; a cancelled invoice counts as 0.
+  const sum = rows.reduce((s, r) => s + (isDraft(r) ? 0 : amountNow(r)), 0);
+  const statusLabel: Record<Status, string> = {
+    draft: t.app.status.draft, unpaid: t.app.status.unpaid, paid: t.app.status.paid, cancelled: t.app.status.cancelled,
+  };
+  const badge = (inv: Invoice) => {
+    const st = statusOf(inv);
+    const cls = {
+      draft: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200",
+      cancelled: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+      paid: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+      unpaid: "",
+    }[st];
+    const label = st === "unpaid" ? null : statusLabel[st]; // unpaid is the normal state: no badge
+    return label && <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-medium ${cls}`}>{label}</span>;
+  };
+  const amount = (inv: Invoice) => (
+    // Cancelled: the old amount crossed out, then what it is worth now
+    inv.cancelledOn
+      ? <span><span className="mr-1.5 text-xs line-through opacity-50">{formatTetri(inv.totalTetri)}</span>{formatTetri(0)}</span>
+      : <span>{formatTetri(inv.totalTetri)}</span>
+  );
   // Click a column: newest / biggest first; click again to flip.
   const ariaSort = (by: "date" | "amount") => (sort.by === by ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
   const sortButton = (by: "date" | "amount", label: string) => {
@@ -612,14 +869,12 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
   };
 
   const remove = (inv: Invoice) => {
-    if (confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) {
-      update((d) => ({ ...d, invoices: d.invoices.filter((x) => x.number !== inv.number) }));
-    }
+    if (confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) update((d) => deleteDraft(d, inv.number));
   };
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
         <div className="col-span-2 sm:col-span-1">
         <Field label={t.app.list.search}>
           <TextInput className={input} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -629,6 +884,14 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
         <Field label={t.app.list.dateTo}><DatePicker className={input} clearable placeholder={t.app.list.any} min={from || undefined} value={to} onChange={setTo} aria-label={t.app.list.dateTo} locale={lang} labels={t.datePicker} /></Field>
         <Field label={t.app.list.amountMin}><NumberInput className={input} value={min} onChange={(e) => setMin(sanitizeAmountInput(e.target.value))} /></Field>
         <Field label={t.app.list.amountMax}><NumberInput className={input} value={max} onChange={(e) => setMax(sanitizeAmountInput(e.target.value))} /></Field>
+        <div className="col-span-2 sm:col-span-1">
+        <Field label={t.app.list.status}>
+          <select className={input} value={status} onChange={(e) => setStatus(e.target.value as Status | "")}>
+            <option value="">{t.app.list.statusAll}</option>
+            {(["draft", "unpaid", "paid", "cancelled"] as const).map((k) => <option key={k} value={k}>{statusLabel[k]}</option>)}
+          </select>
+        </Field>
+        </div>
       </div>
       <div className="text-sm opacity-70">{fmt(t.app.list.found, { n: rows.length, sum: formatTetri(sum) })}</div>
       {/* Phones: one card per invoice and sort buttons; the table needs more width than a phone has. */}
@@ -641,8 +904,8 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
         {rows.map((inv) => (
           <li key={inv.number} className="flex flex-col gap-1 py-3">
             <div className="flex items-baseline justify-between gap-3">
-              <button className="font-medium text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button>
-              <span className="font-semibold tabular-nums">{formatTetri(inv.totalTetri)} ₾</span>
+              <span><button className="font-medium text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button>{badge(inv)}</span>
+              <span className="font-semibold tabular-nums">{amount(inv)} ₾</span>
             </div>
             <div className="flex items-baseline justify-between gap-3 text-slate-600 dark:text-slate-300">
               <span className="min-w-0 truncate">{inv.buyer.name}</span>
@@ -650,7 +913,7 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
             </div>
             <div className="flex justify-end gap-4 pt-1">
               <button className="text-xs opacity-70 hover:opacity-100" onClick={() => copy(inv)}>{t.app.list.copyAsNew}</button>
-              <button className="text-xs text-red-600 opacity-70 hover:opacity-100" onClick={() => remove(inv)}>{t.app.delete}</button>
+              {isDraft(inv) && <button className="text-xs text-red-600 opacity-70 hover:opacity-100" onClick={() => remove(inv)}>{t.app.delete}</button>}
             </div>
           </li>
         ))}
@@ -668,13 +931,13 @@ function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => v
         <tbody>
           {rows.map((inv) => (
             <tr key={inv.number} className="border-b border-gray-200 dark:border-gray-800">
-              <td className="py-1.5"><button className="text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button></td>
+              <td className="py-1.5"><button className="text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button>{badge(inv)}</td>
               <td>{inv.date.split("-").reverse().join(".")}</td>
               <td>{inv.buyer.name} <span className="opacity-50">{inv.buyer.code}</span></td>
-              <td className="text-right">{formatTetri(inv.totalTetri)}</td>
+              <td className="text-right tabular-nums">{amount(inv)}</td>
               <td className="space-x-2 text-right">
                 <button className="text-xs opacity-60 hover:opacity-100" onClick={() => copy(inv)}>{t.app.list.copyAsNew}</button>
-                <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => remove(inv)}>{t.app.delete}</button>
+                {isDraft(inv) && <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => remove(inv)}>{t.app.delete}</button>}
               </td>
             </tr>
           ))}

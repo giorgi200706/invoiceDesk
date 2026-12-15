@@ -1,5 +1,6 @@
 "use client";
 
+import { isDraft, isSale, statusOf, waitingTetri } from "@/lib/invoiceStatus";
 import { useMemo, useState } from "react";
 import type { Data } from "./store";
 import { ka } from "../i18n/dict.ka";
@@ -25,6 +26,9 @@ export type DashboardLabels = {
   kpiCustomers: string;
   kpiNewThisMonth: string; // "+{n} ამ თვეში"
   kpiProducts: string;
+  kpiWaiting: string; // money of issued, unpaid invoices
+  kpiDrafts: string;
+  kpiDraftsSub: string;
   weeklyTitle: string;
   weeklyChartAria: string; // "{from} – {to}: {total}"
   bestWeek: string;
@@ -250,22 +254,27 @@ export function Dashboard({ data, locale = "ka", t: tIn }: { data: Data; locale?
   const [shown, setShown] = useState(PAGE);
 
   const m = useMemo(() => {
-    const inv = data.invoices;
+    const d = { ...data, invoices: data.invoices.filter(isSale) }; // no drafts, no cancelled invoices
+    const inv = d.invoices;
     const first = firstInvoiceDate(inv);
     const weeks = weeklySeries(inv, today, 26);
     const months = monthlySeries(inv, today, 12);
     return {
-      k: kpis(data, today),
+      k: kpis(d, today),
       weeks,
       weekEx: extremes(weeks, first, today),
       months,
       monthEx: extremes(months, first, today),
       tree: revenueTree(inv),
-      newCust: newCustomersByMonth(data, today, 12),
-      newProd: newProductsByMonth(data, today, 12),
+      newCust: newCustomersByMonth(d, today, 12),
+      newProd: newProductsByMonth(d, today, 12),
       topC: topCustomers(inv, 5),
       topP: topProducts(inv, 5),
-      events: activity(data, 500),
+      events: activity(d, 500),
+      // From all invoices: these are about what is still open, not about earned money
+      waiting: waitingTetri(data.invoices),
+      unpaidCount: data.invoices.filter((i) => statusOf(i) === "unpaid").length,
+      drafts: data.invoices.filter(isDraft).length,
     };
   }, [data, today]);
 
@@ -339,6 +348,10 @@ export function Dashboard({ data, locale = "ka", t: tIn }: { data: Data; locale?
         <Kpi label={t.kpiAverage} value={money(k.averageTetri)} />
         <Kpi label={t.kpiCustomers} value={String(k.customerCount)} sub={k.newCustomersThisMonth > 0 ? fill(t.kpiNewThisMonth, { n: k.newCustomersThisMonth }) : undefined} tone="up" />
         <Kpi label={t.kpiProducts} value={String(k.productCount)} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Kpi label={t.kpiWaiting} value={money(m.waiting)} sub={fill(t.invoicesCount, { n: m.unpaidCount })} />
+        <Kpi label={t.kpiDrafts} value={String(m.drafts)} sub={t.kpiDraftsSub} />
       </div>
 
       <Card title={t.weeklyTitle}>

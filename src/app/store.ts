@@ -33,6 +33,11 @@ export type Invoice = {
   discountPct?: number; // 0–100, up to 2 decimals (shown only; totalTetri is exact); missing on invoices saved before discounts existed
   subtotalTetri?: number; // sum of lines before discount
   note: string;
+  status?: "draft"; // missing = issued (ADR-23)
+  cancelledOn?: string; // YYYY-MM-DD it was cancelled; it then counts as 0 (ADR-23)
+  cancelReason?: string; // why, printed on the invoice
+  corrects?: string; // set on an invoice made by "Correct": the cancelled invoice it replaces
+  paidOn?: string; // YYYY-MM-DD the client paid; missing = not paid (ADR-24)
 };
 
 export type Data = {

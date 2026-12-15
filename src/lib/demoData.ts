@@ -13,6 +13,7 @@
 
 import { discountTetri, invoiceNumber, lineTotalTetri } from "./invoice";
 import { MAX_INVOICE_LINES } from "./invoiceLayout";
+import { addDays } from "./calendar";
 
 type Party = {
   id: string; kind: "company" | "person"; name: string; code: string;
@@ -22,7 +23,7 @@ type Product = { id: string; name: string; unit: string; price: string; createdA
 type Line = { name: string; unit: string; qty: string; price: string };
 type Invoice = {
   number: string; date: string; seller: Party; buyer: Party; lines: Line[];
-  totalTetri: number; discountPct?: number; subtotalTetri?: number; note: string;
+  totalTetri: number; discountPct?: number; subtotalTetri?: number; note: string; paidOn?: string;
 };
 export type DemoData = {
   seller: Party; customers: Party[]; products: Product[]; invoices: Invoice[]; counter: number;
@@ -265,9 +266,13 @@ export function generateDemoData(today: string, seed = 42): DemoData {
     const discountPct = disc && r() < 0.8 ? disc : 0;
     const total = subtotal - discountTetri(subtotal, discountPct);
     counter++;
+    // Clients pay 3–16 days later (from the counter, so the random sequence above is unchanged);
+    // the newest invoices are still waiting.
+    const paidOn = addDays(date, 3 + (counter % 14));
     invoices.push({
       number: invoiceNumber(date, counter), date, seller, buyer: customers[c], lines,
       subtotalTetri: subtotal, discountPct, totalTetri: total, note: "",
+      ...(paidOn <= today ? { paidOn } : {}),
     });
   }
 

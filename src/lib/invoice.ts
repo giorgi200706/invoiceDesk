@@ -32,6 +32,7 @@ export function lineTotalTetri(qty: string, price: string): number | null {
 
 /** 123456 → "1 234,56" (Georgian style: space thousands, comma decimals). */
 export function formatTetri(tetri: number): string {
+  if (tetri < 0) return "−" + formatTetri(-tetri); // one clean minus sign, never "-1 148,-17"
   const lari = Math.floor(tetri / 100)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, " ");

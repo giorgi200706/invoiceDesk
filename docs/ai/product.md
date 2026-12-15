@@ -15,7 +15,15 @@ Contractors and freelancers (Georgia first) who must give clients paperwork for 
 - Amounts also written in Georgian words (common on Georgian invoices).
 
 ## Scope now
-Prototype, data stays in the browser: seller profile (company or individual), saved customers and products/services (price editable; issued invoices keep their prices), invoice form with auto date and number, discount (quick 5/10/20%, any %, or an agreed total that gives the %), total in Georgian words, print/PDF, invoice history with search and filters. "Try the demo" shows a realistic sample business without touching the user's data. Keep it simple while prototyping.
+Prototype, data stays in the browser: seller profile (company or individual), saved customers and products/services (price editable; issued invoices keep their prices), invoice form with auto date and number, discount (quick 5/10/20%, any %, or an agreed total that gives the %), total in Georgian words, print/PDF, invoice history with search and filters; drafts can be edited, issued invoices are cancelled with a reason and count as 0 (numbers never reused). "Try the demo" shows a realistic sample business without touching the user's data. Keep it simple while prototyping.
+
+## User stories (invoices)
+Nino, a freelancer, 10–30 invoices a month. ✅ done · ⏳ later.
+- Make: in a minute ✅; add a missing product from the form ✅; leave the form without losing it ✅; copy last month's invoice ✅; date in the past ✅; discount ✅; VAT ⏳; due date ⏳; line notes / reorder ⏳; start from a customer ⏳.
+- Change: edit a draft ✅; fix a sent invoice in one click ("Correct") ✅; check the print without locking it ✅; cancel with a reason (old amount shown, now 0) ✅; partial cancel ⏳; "issued on" date ⏳.
+- Delete: drafts only ✅ (sent invoices are cancelled); many drafts at once ⏳.
+- Get paid: mark paid / unpaid ✅; see what is still owed ✅; late invoices ⏳; part payment ⏳.
+- Find: search, filters, status filter ✅; a customer's own page ⏳.
 
 ## Brand and look
 - Name: Invoice Desk (Latin letters in every language). Tagline: "Invoices in a minute".

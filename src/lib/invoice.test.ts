@@ -55,3 +55,11 @@ describe("parseDiscountPct", () => {
     expect(String(parseDiscountPct(input))).toBe(expected);
   });
 });
+
+describe("formatTetri", () => {
+  it("formats negative amounts with one minus sign", () => {
+    expect(formatTetri(-114717)).toBe("−1 147,17");
+    expect(formatTetri(-5)).toBe("−0,05");
+    expect(formatTetri(123456789)).toBe("1 234 567,89");
+  });
+});

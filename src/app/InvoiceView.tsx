@@ -36,6 +36,8 @@ export function printInvoice(style: InvoiceStyle, fileName: string) {
   }
 }
 
+const isoToDots = (iso: string) => iso.split("-").reverse().join(".");
+
 const ROW_H = "8mm";
 const COLS = "9mm minmax(0,1fr) 15mm 18mm 26mm 28mm";
 
@@ -115,7 +117,7 @@ function BrandBar({ size = 22 }: { size?: number }) {
   );
 }
 
-function Sheet({ children, page, pages, style }: { children: React.ReactNode; page: number; pages: number; style: InvoiceStyle }) {
+function Sheet({ children, page, pages, style, draft }: { children: React.ReactNode; page: number; pages: number; style: InvoiceStyle; draft?: boolean }) {
   return (
     <section
       className={`invoice-sheet invoice-${style} relative flex flex-col bg-white text-slate-900`}
@@ -123,6 +125,12 @@ function Sheet({ children, page, pages, style }: { children: React.ReactNode; pa
       style={{ width: "210mm", height: "297mm", padding: "12mm", boxSizing: "border-box", overflow: "hidden" }}
     >
       {children}
+      {/* A draft printed just to check (ADR-24): it can't pass for a real invoice */}
+      {draft && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="-rotate-[30deg] text-[110px] font-bold uppercase tracking-widest text-slate-400 opacity-25">მონახაზი</span>
+        </div>
+      )}
       <footer
         className="mt-3 flex items-center justify-between border-t pt-1.5 text-[8px] text-slate-400"
         style={{ borderColor: "var(--inv-line)" }}
@@ -280,12 +288,24 @@ function Totals({ inv }: { inv: Invoice }) {
           style={{ borderColor: "var(--inv-total)", color: "var(--inv-total)" }}
         >
           <span className="text-[11px]">სულ გადასახდელი</span>
-          <span className="text-[17px]">{formatTetri(inv.totalTetri)} ₾</span>
+          <span className={`text-[17px] ${inv.cancelledOn ? "line-through opacity-50" : ""}`}>{formatTetri(inv.totalTetri)} ₾</span>
         </div>
+        {/* Cancelled (ADR-23): the old amount stays readable, what is owed now is 0 */}
+        {inv.cancelledOn && (
+          <div className="mt-1 flex items-baseline justify-between font-bold text-red-600">
+            <span className="text-[11px]">გაუქმების შემდეგ</span>
+            <span className="text-[17px]">{formatTetri(0)} ₾</span>
+          </div>
+        )}
       </div>
       <div className="mt-1.5 w-full text-right text-[10px] text-slate-700">
-        სიტყვებით: {amountToGeorgianWords(tetriToAmountString(inv.totalTetri))}
+        სიტყვებით: {amountToGeorgianWords(tetriToAmountString(inv.cancelledOn ? 0 : inv.totalTetri))}
       </div>
+      {inv.cancelledOn && (
+        <p className="mt-2 w-full rounded border border-red-600 px-2 py-1 text-[10px] leading-snug text-red-700">
+          ინვოისი გაუქმებულია {isoToDots(inv.cancelledOn)}. მიზეზი: {inv.cancelReason}
+        </p>
+      )}
       {inv.note && (
         <p className="mt-3 line-clamp-3 w-full whitespace-pre-wrap break-words text-[10px] leading-snug text-slate-600">
           {inv.note}
@@ -312,13 +332,19 @@ export function InvoiceView({ inv, style = "color", decorative = false }: { inv:
           const first = i === 0;
           const last = i === total - 1;
           return (
-            <Sheet key={i} page={i + 1} pages={total} style={style}>
+            <Sheet key={i} page={i + 1} pages={total} style={style} draft={inv.status === "draft"}>
               {first ? (
                 <>
                   <header className="mb-5 flex items-start justify-between">
                     <div>
                       <BrandBar />
                       <Title className="mt-3 text-[28px] font-bold leading-none tracking-tight">ინვოისი</Title>
+                      {inv.corrects && <div className="mt-1 text-[11px]">ცვლის გაუქმებულ ინვოისს № {inv.corrects}</div>}
+                      {inv.cancelledOn && (
+                        <div className="mt-1.5 inline-block rounded border-2 border-red-600 px-2 py-0.5 text-[11px] font-bold uppercase text-red-600">
+                          გაუქმებულია · {isoToDots(inv.cancelledOn)}
+                        </div>
+                      )}
                     </div>
                     <div className="text-right text-[11px] leading-snug">
                       <div>
