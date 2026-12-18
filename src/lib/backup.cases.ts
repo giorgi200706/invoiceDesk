@@ -107,6 +107,14 @@ export const BACKUP_CHECKS: Record<string, () => string> = {
     const r = fromWorkbook(m, id);
     return "error" in r ? r.error : `${r.skipped.map((s) => `${s.sheet}${s.row}:${s.error}`)} ${r.data.products[0].unit}`;
   },
+  "Excel: price saved by Excel as 2.2000000000000002 / 1.555": () => {
+    const m = asRead(D);
+    const p = m.get(SHEET.products)!;
+    p[1][2] = "2.2000000000000002";
+    p[2][2] = "1.555";
+    const r = fromWorkbook(m, id);
+    return "error" in r ? r.error : `${r.data.products[0].price} ${r.skipped.map((s) => `${s.sheet}${s.row}:${s.error}`)}`;
+  },
   "Excel: invalid my details": () => edited(SHEET.me, (r) => void (r.find((x) => x[0] === "code")![1] = "12")),
   "Excel: my details emptied → no seller": () => {
     const m = asRead(D);
@@ -146,6 +154,7 @@ export const BACKUP_CASES: ReadonlyArray<readonly [string, string]> = [
   ["Excel: edited customer phone comes in", "555 11 22 33"],
   ["Excel: bad customer code and a duplicate are skipped, blank rows ignored", "ok skip customers:codeLengthCompany,customers:duplicate"],
   ["Excel: bad product price skipped, empty unit = ც", "products2:priceInvalid ც"],
+  ["Excel: price saved by Excel as 2.2000000000000002 / 1.555", "2.2 products3:priceInvalid"],
   ["Excel: invalid my details", "sellerInvalid"],
   ["Excel: my details emptied → no seller", "null"],
   ["Excel: no hidden data sheet", "notBackup"],

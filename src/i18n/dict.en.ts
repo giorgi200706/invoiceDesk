@@ -110,7 +110,7 @@ export const en: typeof ka = {
       startFresh: "Start fresh",
       tryDemo: "Try the demo",
       restoreAsk: "In this file (saved {date}): invoices {inv}, customers {cus}, products {prod}. It replaces all data in this browser. Your current data will be saved to a file first.",
-      skippedHead: "{n} rows will be left out:",
+      skippedHead: "{n} row will be left out:|{n} rows will be left out:",
       skippedRow: "{sheet}, row {row}: {msg}",
       priceInvalid: "Price must be a number greater than 0",
       duplicate: "same ID code / name as a row above",

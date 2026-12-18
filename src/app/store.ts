@@ -101,8 +101,13 @@ function save(next: Data) {
   listeners.forEach((l) => l());
 }
 
-/** Restore from a backup (ADR-25): replaces everything, as is (no createdAt stamping). Demo mode: memory only. */
-export const replaceAll = (data: Data) => save(data);
+/**
+ * Restore from a backup (ADR-25/26): replaces everything, as is (no createdAt stamping). Demo mode: memory only.
+ * A file saved in demo mode keeps the demo seller id, which syncDemoFromUrl deletes as leftover demo data on the
+ * next load; restoring means the user wants it as their own data, so it gets a normal id.
+ */
+export const replaceAll = (data: Data) =>
+  save(data.seller?.id === "demo-seller" ? { ...data, seller: { ...data.seller, id: newId() } } : data);
 
 const BACKUP_KEY = "kvitari-last-backup";
 /** YYYY-MM-DD of the last JSON backup download in this browser, null = never. */

@@ -175,6 +175,9 @@ function partyFrom(get: (k: string) => string): { p: Omit<Party, "id">; error: I
   return { p, error: validateName(p.name) || validateCode(code, kind) || validateEmail(p.email) || validatePhone(p.phone) || validateIban(p.iban) };
 }
 
+/** Excel saves 2.2 as "2.2000000000000002": 15 significant digits (Excel's own precision) drop that float noise. */
+const excelNumber = (s: string) => (/^\d+(\.\d+)?(e[+-]?\d+)?$/i.test(s) ? String(Number(Number(s).toPrecision(15))) : s);
+
 /** Cells match when equal; number cells (amounts, qty) match as values, so 3 = "3.00". */
 const sameCell = (x: string | undefined, y: Cell) =>
   typeof y === "number" ? (x ?? "").trim() !== "" && Math.round(Number(x) * 1000) === Math.round(y * 1000) : (x ?? "") === y;
@@ -244,7 +247,7 @@ export function fromWorkbook(
     return { key: p.code, item: { id: newId(), ...p, ...added(get) }, error };
   }) as Party[] | null;
   const products = read("products", ["name", "price"], (get) => {
-    const p = { name: get("name"), unit: get("unit") || "ც", price: get("price").replace(/\s/g, "") };
+    const p = { name: get("name"), unit: get("unit") || "ც", price: excelNumber(get("price").replace(/\s/g, "")) };
     const error: ImportError | "" = validateName(p.name) || (priceToTetri(p.price) === null ? "priceInvalid" : "");
     return { key: p.name, item: { id: newId(), ...p, ...added(get) }, error };
   }) as Product[] | null;
