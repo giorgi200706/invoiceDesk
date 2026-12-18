@@ -35,6 +35,7 @@ export const en: typeof ka = {
     styleColor: "In color",
     stylePlain: "Black & white",
     fileName: "Invoice-{n}",
+    send: { button: "Send to client", hint: "The e-mail opens ready to send. Attach the PDF you saved: {file}.pdf", to: "Client e-mail", gmail: "Open in Gmail", other: "Other e-mail app" },
     priceChanged: {
       title: "Prices have changed since this invoice ({date}):",
       line: "{name}: {was} ₾ on the invoice, {now} ₾ now",
@@ -93,7 +94,7 @@ export const en: typeof ka = {
       email: "E-mail",
       iban: "Bank account (IBAN, GE...)",
     },
-    me: { heading: "My details (seller)" },
+    me: { heading: "My details (seller)", vatPayer: "VAT payer (18%)", vatPayerHint: "Invoices show VAT 18%. By default prices include VAT." },
     backup: {
       menu: "Save / Open",
       heading: "Save and continue",
@@ -161,6 +162,11 @@ export const en: typeof ka = {
       agreedTotalError: "Enter an amount above zero, not more than the subtotal",
       subtotal: "Subtotal",
       discountRow: "Discount {pct}%",
+      vat: "VAT {pct}%",
+      vatIncluded: "Prices include VAT",
+      vatOnTop: "Add VAT on top",
+      vatRow: "VAT {pct}%",
+      vatIncludedRow: "incl. VAT {pct}%",
       toPay: "Total to pay",
       note: "Note (optional)",
       saveAndView: "Save and view",

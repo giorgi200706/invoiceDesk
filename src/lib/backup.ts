@@ -43,7 +43,8 @@ const strings = (o: Obj, req: string[], opt: string[] = []) =>
 const partyOk = (p: unknown): p is Party =>
   isObj(p) &&
   (p.kind === "company" || p.kind === "person") &&
-  strings(p, ["id", "name", "code", "address", "phone", "email", "iban"], ["createdAt"]);
+  strings(p, ["id", "name", "code", "address", "phone", "email", "iban"], ["createdAt"]) &&
+  (p.vatPayer === undefined || typeof p.vatPayer === "boolean");
 
 const productOk = (p: unknown): p is Product => isObj(p) && strings(p, ["id", "name", "unit", "price"], ["createdAt"]);
 
@@ -56,6 +57,8 @@ const invoiceOk = (i: unknown): i is Invoice =>
   isTetri(i.totalTetri) &&
   (i.subtotalTetri === undefined || isTetri(i.subtotalTetri)) &&
   (i.discountPct === undefined || (typeof i.discountPct === "number" && i.discountPct >= 0 && i.discountPct <= 100)) &&
+  (i.vatTetri === undefined || isTetri(i.vatTetri)) &&
+  (i.vatIncluded === undefined || typeof i.vatIncluded === "boolean") &&
   (i.status === undefined || i.status === "draft") &&
   (i.cancelledOn === undefined || isIso(i.cancelledOn)) &&
   (i.paidOn === undefined || isIso(i.paidOn)) &&
@@ -93,7 +96,7 @@ export function parseBackup(text: string): { data: Data; exportedAt: string } | 
 
 // ---------- CSV ----------
 
-export const INVOICE_COLUMNS = ["number", "date", "status", "buyer", "buyer_code", "subtotal", "discount_pct", "total", "paid_on", "cancelled_on", "cancel_reason", "note"];
+export const INVOICE_COLUMNS = ["number", "date", "status", "buyer", "buyer_code", "subtotal", "discount_pct", "total", "vat", "paid_on", "cancelled_on", "cancel_reason", "note"];
 export const CUSTOMER_COLUMNS = ["kind", "name", "code", "address", "phone", "email", "iban"] as const;
 export const PRODUCT_COLUMNS = ["name", "unit", "price"] as const;
 
@@ -104,14 +107,14 @@ export const invoicesTable = (invoices: readonly Invoice[]): string[][] => [
   INVOICE_COLUMNS,
   ...invoices.map((i) => [
     i.number, i.date, statusOf(i), i.buyer.name, i.buyer.code, money(i.subtotalTetri ?? i.totalTetri),
-    String(i.discountPct ?? 0), money(i.totalTetri), i.paidOn ?? "", i.cancelledOn ?? "", i.cancelReason ?? "", i.note,
+    String(i.discountPct ?? 0), money(i.totalTetri), money(i.vatTetri), i.paidOn ?? "", i.cancelledOn ?? "", i.cancelReason ?? "", i.note,
   ]),
 ];
 
 // ---------- Excel workbook (ADR-26) ----------
 
 export const SHEET = { invoices: "Invoices", lines: "Lines", customers: "Customers", products: "Products", me: "My details", data: "_data" } as const;
-const MONEY_COLS = new Set([5, 6, 7]); // subtotal, discount %, total: real numbers so Excel can sum them
+const MONEY_COLS = new Set([5, 6, 7, 8]); // subtotal, discount %, total, VAT: real numbers so Excel can sum them
 const CHUNK = 30_000; // Excel cells hold at most 32 767 characters
 
 /** Invoices + Lines sheets, read-only views of the invoices. Import rebuilds them to detect edits. */
@@ -148,7 +151,7 @@ export function toWorkbook(d: Data, today: string): Sheet[] {
       rows: [[...PRODUCT_COLUMNS, "added"], ...d.products.map((p) => [p.name, p.unit, (priceToTetri(p.price) ?? 0) / 100, p.createdAt ?? ""])],
       textCols: [0, 1, 3],
     },
-    { name: SHEET.me, rows: [["field", "value"], ...CUSTOMER_COLUMNS.map((k) => [k, d.seller?.[k] ?? ""])], textCols: [1] },
+    { name: SHEET.me, rows: [["field", "value"], ...CUSTOMER_COLUMNS.map((k) => [k, d.seller?.[k] ?? ""]), ["vat_payer", d.seller?.vatPayer ? "yes" : "no"]], textCols: [1] },
     { name: SHEET.data, rows: [["json"], ...Array.from({ length: Math.ceil(json.length / CHUNK) }, (_, i) => [json.slice(i * CHUNK, (i + 1) * CHUNK)])], hidden: true },
   ];
 }
@@ -221,7 +224,11 @@ export function fromWorkbook(
   const { invoices, counter } = inner.data;
 
   const { inv, lines } = invoiceSheets(invoices);
-  if (!sameSheet(sheets.get(SHEET.invoices), inv) || !sameSheet(sheets.get(SHEET.lines), lines)) return { error: "invoicesEdited" };
+  // Files saved before VAT (ADR-27) have no "vat" column, and their invoices no VAT.
+  const gotInv = sheets.get(SHEET.invoices);
+  const vatCol = INVOICE_COLUMNS.indexOf("vat");
+  const wantInv = gotInv?.[0]?.includes("vat") ? inv : inv.map((r) => r.filter((_, c) => c !== vatCol));
+  if (!sameSheet(gotInv, wantInv) || !sameSheet(sheets.get(SHEET.lines), lines)) return { error: "invoicesEdited" };
 
   const skipped: Skipped[] = [];
   const read = (sheet: "customers" | "products", required: readonly string[], make: (get: (k: string) => string) => { key: string; item: unknown; error: ImportError | "" }) => {
@@ -258,7 +265,7 @@ export function fromWorkbook(
   if (me.get("name") || me.get("code")) {
     const { p, error } = partyFrom((k) => me.get(k) ?? "");
     if (error) return { error: "sellerInvalid" };
-    seller = { id: isStr(obj.sellerId) ? obj.sellerId : newId(), ...p };
+    seller = { id: isStr(obj.sellerId) ? obj.sellerId : newId(), ...p, ...(/^(yes|true|1)$/i.test(me.get("vat_payer") ?? "") ? { vatPayer: true } : {}) };
   }
   return { data: { seller, customers, products, invoices, counter }, exportedAt: inner.exportedAt, skipped };
 }

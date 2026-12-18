@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { sanitizeAmountInput } from "@/lib/amountToGeorgianWords";
-import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, priceToTetri, tetriToAmountString } from "@/lib/invoice";
+import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, priceToTetri, tetriToAmountString, VAT_PCT, vatTetri } from "@/lib/invoice";
+import { gmailUrl, invoiceEmail, mailtoUrl } from "@/lib/sendInvoice";
 import { type ValidationError, validateCode, validateEmail, validateIban, validateName, validatePhone } from "@/lib/validate";
 import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
 import { TextArea, TextInput } from "./GeorgianMode";
 import { InvoiceView, printInvoice, type InvoiceStyle } from "./InvoiceView";
 import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
-import { amountNow, cancel, counterOf, deleteDraft, editDraft, isDraft, issue, setPaid, statusOf, type Status } from "@/lib/invoiceStatus";
+import { amountNow, beforeVatTetri, cancel, counterOf, deleteDraft, editDraft, isDraft, issue, setPaid, statusOf, type Status } from "@/lib/invoiceStatus";
 import { formatDisplayDate } from "@/lib/calendar";
 import { buildIndex, searchIndex } from "@/lib/search";
 import { BackupBanner, BackupCard, Welcome, downloadCsv } from "./Backup";
@@ -45,9 +46,11 @@ const btn2 = "rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-1
  * Back, Print and PDF. Both Print and PDF open the browser's print dialog, so a click
  * first asks for the style: in color, or black and white (saves ink when printing).
  */
-function PrintActions({ inv }: { inv: Invoice }) {
+function PrintActions({ inv, customers }: { inv: Invoice; customers: Party[] }) {
   const { t } = useT();
   const [picking, setPicking] = useState<"print" | "pdf" | null>(null);
+  // "Send to client" (ADR-29): offered right after Save as PDF, or by its own button.
+  const [sending, setSending] = useState(false);
   // A draft first asks: issue it now, or print it as a draft (watermark) just to check (ADR-24).
   const [issueIt, setIssueIt] = useState<boolean | null>(null);
   const draft = isDraft(inv);
@@ -56,8 +59,10 @@ function PrintActions({ inv }: { inv: Invoice }) {
     setIssueIt(null);
   };
   const run = (style: InvoiceStyle) => {
+    const offerSend = picking === "pdf" && (!draft || !!issueIt);
     setPicking(null);
     setIssueIt(null);
+    setSending(offerSend);
     // flushSync: the sheet must lose its DRAFT mark before the print dialog takes the picture
     if (draft && issueIt) flushSync(() => update((d) => issue(d, inv.number)));
     printInvoice(style, fmt(t.app.fileName, { n: inv.number }));
@@ -67,7 +72,12 @@ function PrintActions({ inv }: { inv: Invoice }) {
       <button className={btn2} onClick={() => go("list")}>{t.app.back}</button>
       <button className={btn2} aria-expanded={picking === "print"} onClick={() => toggle("print")}>{t.app.print}</button>
       <button className={btn} title={t.app.pdfHint} aria-expanded={picking === "pdf"} onClick={() => toggle("pdf")}>{t.app.savePdf}</button>
-      {picking && draft && issueIt === null ? (
+      {!draft && !inv.cancelledOn && (
+        <button className={btn2} aria-expanded={sending} onClick={() => { setSending(!sending); setPicking(null); }}>{t.app.send.button}</button>
+      )}
+      {sending && !picking && !isDraft(inv) && !inv.cancelledOn ? (
+        <SendToClient inv={inv} customers={customers} onClose={() => setSending(false)} />
+      ) : picking && draft && issueIt === null ? (
         <div role="group" aria-label={t.app.status.chooseIssue} className="flex flex-wrap items-center gap-2">
           <span className="text-sm">{t.app.status.chooseIssue}</span>
           <button className={btn2} autoFocus onClick={() => setIssueIt(true)}>{t.app.status.issuePrint}</button>
@@ -82,6 +92,36 @@ function PrintActions({ inv }: { inv: Invoice }) {
       ) : (
         <span className="text-xs opacity-60">{t.app.printPlainHint}</span>
       )}
+    </div>
+  );
+}
+
+/**
+ * Gmail (or the default mail app) opens with the client's address, subject and text filled in;
+ * the user attaches the PDF they saved. A missing address is typed here and kept on the customer.
+ */
+function SendToClient({ inv, customers, onClose }: { inv: Invoice; customers: Party[]; onClose: () => void }) {
+  const { t } = useT();
+  const saved = customers.find((c) => c.code === inv.buyer.code)?.email || inv.buyer.email;
+  const [to, setTo] = useState(saved);
+  const bad = !to.trim() || !!validateEmail(to);
+  const mail = invoiceEmail(inv, to);
+  // Typed address goes to the customer, so it's there next time (the issued invoice itself never changes).
+  const keep = () => {
+    if (to.trim() !== saved) update((d) => ({ ...d, customers: d.customers.map((c) => (c.code === inv.buyer.code ? { ...c, email: to.trim() } : c)) }));
+  };
+  const link = "rounded px-3 py-1.5 text-sm font-medium";
+  return (
+    <div role="group" aria-label={t.app.send.button} className="flex basis-full flex-wrap items-end gap-2 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 dark:border-blue-800 dark:bg-blue-950/40">
+      <p className="basis-full text-sm">{fmt(t.app.send.hint, { file: fmt(t.app.fileName, { n: inv.number }) })}</p>
+      <div className="min-w-0 flex-1 basis-56">
+        <Field label={t.app.send.to} error={to.trim() && bad ? t.err.email : ""}>
+          <input className={input} type="email" value={to} autoFocus={!saved} aria-invalid={!!to.trim() && bad} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+      </div>
+      <a className={`${link} bg-blue-600 text-white hover:bg-blue-700 ${bad ? "pointer-events-none opacity-40" : ""}`} aria-disabled={bad} href={bad ? undefined : gmailUrl(mail)} target="_blank" rel="noopener noreferrer" onClick={keep}>{t.app.send.gmail}</a>
+      <a className={`${link} border border-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 ${bad ? "pointer-events-none opacity-40" : ""}`} aria-disabled={bad} href={bad ? undefined : mailtoUrl(mail)} onClick={keep}>{t.app.send.other}</a>
+      <button className="text-sm opacity-70 hover:opacity-100 hover:underline" onClick={onClose}>{t.app.cancel}</button>
     </div>
   );
 }
@@ -265,7 +305,7 @@ export function InvoiceApp() {
     return (
       <main className="flex flex-col gap-4 p-4 print:p-0">
         {banner}
-        <PrintActions inv={viewing} />
+        <PrintActions inv={viewing} customers={data.customers} />
         {lang !== "ka" && <p className="text-xs opacity-60 print:hidden">{t.app.status.sheetGeorgian}</p>}
         <StatusBar inv={viewing} replacedBy={data.invoices.find((i) => i.corrects === viewing.number)?.number} onEdit={() => setEditing(viewing.number)} />
         <PriceChanges inv={viewing} products={data.products} />
@@ -402,6 +442,10 @@ function Me({ data }: { data: Data }) {
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">{t.app.me.heading}</h2>
       <PartyFields p={p} set={(x) => { setP(x); setSaved(false); }} withIban showAll={tried} />
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" checked={!!p.vatPayer} onChange={(e) => { setP({ ...p, vatPayer: e.target.checked }); setSaved(false); }} />
+        <span>{t.app.me.vatPayer}<span className="block text-xs text-slate-600 dark:text-slate-300">{t.app.me.vatPayerHint}</span></span>
+      </label>
       <div className="flex items-center gap-3">
         <button className={btn} onClick={save}>{t.app.save}</button>
         {tried && !partyOk(p, true) && <span role="alert" className="text-sm text-red-600">{t.app.fixFields}</span>}
@@ -470,11 +514,12 @@ function QuickProduct({ products, full, onAdded }: { products: Product[]; full: 
 type FormState = {
   date: string; buyer: Party; lines: Line[]; note: string;
   discMode: "pct" | "total"; pctText: string; totalText: string;
+  vatIncluded: boolean; // VAT payers only (ADR-27): prices include VAT (default) or VAT goes on top
   corrects?: string; // made by "Correct": the cancelled invoice this one replaces
 };
 const formKey = () => "invoice-desk:form" + (new URLSearchParams(location.search).get("demo") === "1" ? ":demo" : "");
 const blankForm = (): FormState => ({
-  date: todayIso(), buyer: emptyParty(), lines: [blankLine()], note: "", discMode: "pct", pctText: "", totalText: "",
+  date: todayIso(), buyer: emptyParty(), lines: [blankLine()], note: "", discMode: "pct", pctText: "", totalText: "", vatIncluded: true,
 });
 function loadForm(): FormState {
   try {
@@ -489,12 +534,13 @@ const saveForm = (f: FormState) => sessionStorage.setItem(formKey(), JSON.string
 /** The discount as saved. An agreed total (its % is rounded) reopens as that total, so it stays to the tetri. */
 function discountOf(inv: Invoice): Pick<FormState, "discMode" | "pctText" | "totalText"> {
   const sub = inv.subtotalTetri;
-  const agreed = sub !== undefined && sub > inv.totalTetri && discountTetri(sub, inv.discountPct ?? 0) !== sub - inv.totalTetri;
+  const net = beforeVatTetri(inv);
+  const agreed = sub !== undefined && sub > net && discountTetri(sub, inv.discountPct ?? 0) !== sub - net;
   return agreed
-    ? { discMode: "total", pctText: "", totalText: tetriToAmountString(inv.totalTetri) }
+    ? { discMode: "total", pctText: "", totalText: tetriToAmountString(net) }
     : { discMode: "pct", pctText: inv.discountPct ? formatPct(inv.discountPct) : "", totalText: "" };
 }
-const sameContent = (inv: Invoice) => ({ buyer: { ...inv.buyer }, lines: inv.lines.map((l) => ({ ...l })), note: inv.note, ...discountOf(inv) });
+const sameContent = (inv: Invoice) => ({ buyer: { ...inv.buyer }, lines: inv.lines.map((l) => ({ ...l })), note: inv.note, vatIncluded: inv.vatIncluded ?? true, ...discountOf(inv) });
 
 /** "Copy as new": today's date and today's prices. */
 function startCopy(inv: Invoice, products: Product[]) {
@@ -502,6 +548,7 @@ function startCopy(inv: Invoice, products: Product[]) {
     ...blankForm(), buyer: { ...inv.buyer }, note: inv.note,
     lines: inv.lines.slice(0, MAX_INVOICE_LINES).map((l) => lineFromProducts(l, products)),
     pctText: inv.discountPct ? formatPct(inv.discountPct) : "",
+    vatIncluded: inv.vatIncluded ?? true,
   });
   go("new");
 }
@@ -529,15 +576,16 @@ function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
   const [discMode, setDiscMode] = useState<"pct" | "total">(init.discMode);
   const [pctText, setPctText] = useState(init.pctText);
   const [totalText, setTotalText] = useState(init.totalText);
+  const [vatIncluded, setVatIncluded] = useState(init.vatIncluded);
   const [corrects, setCorrects] = useState(editing ? editing.corrects : init.corrects);
   const [tried, setTried] = useState(false);
   useEffect(() => {
-    if (!editing) saveForm({ date, buyer, lines, note, discMode, pctText, totalText, corrects });
-  }, [editing, date, buyer, lines, note, discMode, pctText, totalText, corrects]);
+    if (!editing) saveForm({ date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects });
+  }, [editing, date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects]);
   const startOver = () => {
     const b = blankForm();
     setDate(b.date); setBuyer(b.buyer); setLines(b.lines); setNote(b.note);
-    setDiscMode(b.discMode); setPctText(b.pctText); setTotalText(b.totalText); setCorrects(undefined); setTried(false);
+    setDiscMode(b.discMode); setPctText(b.pctText); setTotalText(b.totalText); setVatIncluded(b.vatIncluded); setCorrects(undefined); setTried(false);
   };
   const touched = !!corrects || !!note || !!buyer.name || lines.some((l) => l.name);
 
@@ -564,7 +612,11 @@ function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
     if (agreed === null || agreed > subtotal) discountError = t.app.invoice.agreedTotalError;
     else ({ pct: discountPct, discount } = discountFromTotal(subtotal, agreed));
   }
-  const total = subtotal - discount;
+  // VAT after the discount (ADR-27); an agreed total is before any VAT added on top.
+  const net = subtotal - discount;
+  const vatOn = !!data.seller.vatPayer;
+  const vat = vatOn ? vatTetri(net, vatIncluded) : 0;
+  const total = vatIncluded ? net : net + vat;
   const productOf = (l: Line) => data.products.find((p) => p.name === l.name) ?? null;
   const linesOk = lines.every((l, i) => productOf(l) !== null && totals[i] !== null);
   const ok = partyOk(buyer) && linesOk && !discountError && /^\d{4}-\d{2}-\d{2}$/.test(date);
@@ -592,6 +644,7 @@ function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
         totalTetri: total,
         subtotalTetri: subtotal,
         discountPct,
+        ...(vatOn ? { vatTetri: vat, vatIncluded } : {}),
         note,
         ...(corrects ? { corrects } : {}),
       };
@@ -777,7 +830,7 @@ function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
                   className={`${input} sm:w-32`}
                   inputMode="decimal"
                   value={discMode === "total" ? totalText : ""}
-                  placeholder={formatTetri(total)}
+                  placeholder={formatTetri(net)}
                   aria-invalid={discMode === "total" && !!discountError}
                   onChange={(e) => {
                     setDiscMode("total");
@@ -789,18 +842,57 @@ function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
             {discountError && (
               <span role="alert" className="text-sm text-red-600 dark:text-red-400">{discountError}</span>
             )}
+            {vatOn && (
+              <div className="mt-2 flex flex-col gap-1.5">
+                <span id="vat-label" className="text-xs text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.vat, { pct: VAT_PCT })}</span>
+                <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-labelledby="vat-label">
+                  {([true, false] as const).map((inc) => (
+                    <button
+                      key={String(inc)}
+                      type="button"
+                      role="radio"
+                      aria-checked={vatIncluded === inc}
+                      onClick={() => setVatIncluded(inc)}
+                      className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
+                        vatIncluded === inc
+                          ? "border-blue-600 bg-blue-600 text-white"
+                          : "border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      {inc ? t.app.invoice.vatIncluded : t.app.invoice.vatOnTop}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-right text-sm">
-            {discount > 0 && (
+            {(discount > 0 || total !== subtotal) && (
               <>
                 <dt className="text-slate-600 dark:text-slate-300">{t.app.invoice.subtotal}</dt>
                 <dd>{formatTetri(subtotal)} ₾</dd>
+              </>
+            )}
+            {discount > 0 && (
+              <>
                 <dt className="text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.discountRow, { pct: formatPct(discountPct) })}</dt>
                 <dd className="text-emerald-600 dark:text-emerald-400">−{formatTetri(discount)} ₾</dd>
               </>
             )}
+            {vatOn && !vatIncluded && (
+              <>
+                <dt className="text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.vatRow, { pct: VAT_PCT })}</dt>
+                <dd>+{formatTetri(vat)} ₾</dd>
+              </>
+            )}
             <dt className="self-end font-semibold">{t.app.invoice.toPay}</dt>
             <dd className="text-lg font-bold">{formatTetri(total)} ₾</dd>
+            {vatOn && vatIncluded && (
+              <>
+                <dt className="text-xs text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.vatIncludedRow, { pct: VAT_PCT })}</dt>
+                <dd className="text-xs">{formatTetri(vat)} ₾</dd>
+              </>
+            )}
           </dl>
         </div>
       </div>

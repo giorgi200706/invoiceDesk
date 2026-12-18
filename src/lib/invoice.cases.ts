@@ -89,3 +89,24 @@ export const PARSE_DISCOUNT_PCT_CASES: ReadonlyArray<readonly [string, string]> 
   ["abc", "null"],
   ["", "null"],
 ];
+
+/** [[amount tetri, prices include VAT], VAT 18% as "1 234,56"] */
+export const VAT_CASES: ReadonlyArray<readonly [readonly [number, boolean], string]> = [
+  [[11800, true], "18,00"],
+  [[10000, true], "15,25"], // 15,254… → down
+  [[220000, true], "335,59"], // 335,593…
+  [[4, true], "0,01"], // 0,61 tetri → up
+  [[3, true], "0,00"],
+  [[0, true], "0,00"],
+  [[10000, false], "18,00"],
+  [[12345, false], "22,22"], // 22,221
+  [[3, false], "0,01"], // 0,54 tetri → up
+  [[2, false], "0,00"],
+  [[99999999999, false], "180 000 000,00"], // 17 999 999 999,82 tetri → up
+];
+
+export const INVALID_VAT_CASES: ReadonlyArray<readonly [number, boolean]> = [
+  [-1, true],
+  [10.5, false],
+  [NaN, true],
+];

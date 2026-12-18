@@ -35,6 +35,7 @@ export const ru: typeof ka = {
     styleColor: "Цветной",
     stylePlain: "Чёрно-белый",
     fileName: "Счёт-{n}",
+    send: { button: "Отправить клиенту", hint: "Письмо откроется готовым. Прикрепите сохранённый PDF: {file}.pdf", to: "E-mail клиента", gmail: "Открыть в Gmail", other: "Другая почта" },
     priceChanged: {
       title: "Цены изменились после этого счёта ({date}):",
       line: "{name}: в счёте {was} ₾, сейчас {now} ₾",
@@ -93,7 +94,7 @@ export const ru: typeof ka = {
       email: "E-mail",
       iban: "Банковский счёт (IBAN, GE...)",
     },
-    me: { heading: "Мои данные (продавец)" },
+    me: { heading: "Мои данные (продавец)", vatPayer: "Плательщик НДС (18%)", vatPayerHint: "В счёте указан НДС 18%. По умолчанию цены включают НДС." },
     backup: {
       menu: "Сохранить / Открыть",
       heading: "Сохранить и продолжить",
@@ -161,6 +162,11 @@ export const ru: typeof ka = {
       agreedTotalError: "Введите сумму больше нуля, не больше суммы до скидки",
       subtotal: "Сумма",
       discountRow: "Скидка {pct}%",
+      vat: "НДС {pct}%",
+      vatIncluded: "Цены с НДС",
+      vatOnTop: "НДС сверху",
+      vatRow: "НДС {pct}%",
+      vatIncludedRow: "в т.ч. НДС {pct}%",
       toPay: "Итого к оплате",
       note: "Примечание (необязательно)",
       saveAndView: "Сохранить и посмотреть",

@@ -36,6 +36,9 @@ export function setPaid(d: Data, number: string, date: string | null): Data {
   return { ...d, invoices: d.invoices.map((i) => (i.number === number ? { ...i, paidOn } : i)) };
 }
 
+/** Amount after discount, before VAT added on top (ADR-27). Same as totalTetri when there is no VAT or prices include it. */
+export const beforeVatTetri = (i: Invoice) => i.totalTetri - (i.vatIncluded === false ? (i.vatTetri ?? 0) : 0);
+
 /** What the invoice is worth now: 0 once cancelled (its old amount stays in totalTetri). */
 export const amountNow = (i: Invoice) => (i.cancelledOn ? 0 : i.totalTetri);
 

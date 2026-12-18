@@ -14,13 +14,15 @@ import {
   INVALID_DECIMAL_CASES,
   VALID_DECIMAL_CASES,
 } from "@/lib/decimalToGeorgianWords.cases";
-import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct } from "@/lib/invoice";
+import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, vatTetri } from "@/lib/invoice";
 import {
   DISCOUNT_CASES,
   DISCOUNT_FROM_TOTAL_CASES,
   INVALID_DISCOUNT_FROM_TOTAL_CASES,
   PARSE_DISCOUNT_PCT_CASES,
   INVALID_DISCOUNT_CASES,
+  INVALID_VAT_CASES,
+  VAT_CASES,
   INVALID_INVOICE_NUMBER_CASES,
   INVALID_LINE_CASES,
   INVOICE_NUMBER_CASES,
@@ -171,6 +173,14 @@ export function TestResults() {
         },
         DISCOUNT_FROM_TOTAL_CASES,
         INVALID_DISCOUNT_FROM_TOTAL_CASES,
+      ),
+    },
+    {
+      title: "დღგ 18% (ფასში შედის / ზემოდან)",
+      results: runSuite(
+        ([amount, included]: readonly [number, boolean]) => formatTetri(vatTetri(amount, included)),
+        VAT_CASES,
+        INVALID_VAT_CASES,
       ),
     },
     {

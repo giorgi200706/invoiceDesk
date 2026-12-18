@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct } from "./invoice";
+import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, vatTetri } from "./invoice";
 import {
   DISCOUNT_CASES,
   DISCOUNT_FROM_TOTAL_CASES,
   INVALID_DISCOUNT_FROM_TOTAL_CASES,
   PARSE_DISCOUNT_PCT_CASES,
   INVALID_DISCOUNT_CASES,
+  INVALID_VAT_CASES,
+  VAT_CASES,
   INVALID_INVOICE_NUMBER_CASES,
   INVALID_LINE_CASES,
   INVOICE_NUMBER_CASES,
@@ -47,6 +49,15 @@ describe("discountFromTotal", () => {
   });
   it.each(INVALID_DISCOUNT_FROM_TOTAL_CASES)("rejects %s, %s", (sub, agreed) => {
     expect(() => discountFromTotal(sub, agreed)).toThrow(RangeError);
+  });
+});
+
+describe("vatTetri", () => {
+  it.each(VAT_CASES)("%j → %s", ([amount, included], expected) => {
+    expect(formatTetri(vatTetri(amount, included))).toBe(expected);
+  });
+  it.each(INVALID_VAT_CASES)("rejects %s, %s", (amount, included) => {
+    expect(() => vatTetri(amount, included)).toThrow(RangeError);
   });
 });
 

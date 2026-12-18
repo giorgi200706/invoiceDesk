@@ -92,6 +92,19 @@ export function discountFromTotal(subtotalTetri: number, agreedTetri: number): {
   return { discount, pct: Math.round((discount * 10000) / subtotalTetri) / 100 };
 }
 
+/** Georgian VAT rate, percent (ADR-27). */
+export const VAT_PCT = 18;
+
+/**
+ * VAT in tetri, rounded half up. `included`: the amount already has VAT in it (118 ₾ → 18 ₾);
+ * otherwise VAT is added on top of it (100 ₾ → 18 ₾).
+ */
+export function vatTetri(amountTetri: number, included: boolean): number {
+  if (!Number.isInteger(amountTetri) || amountTetri < 0) throw new RangeError(`Bad VAT input: ${amountTetri}`);
+  const base = included ? 100 + VAT_PCT : 100;
+  return Math.floor((amountTetri * VAT_PCT * 2 + base) / (base * 2));
+}
+
 /** 3.5 → "3,5" (comma, like the money amounts). */
 export const formatPct = (pct: number) => String(pct).replace(".", ",");
 

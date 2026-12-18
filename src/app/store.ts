@@ -16,6 +16,7 @@ export type Party = {
   phone: string;
   email: string;
   iban: string; // seller's bank account, printed so the client can pay
+  vatPayer?: boolean; // seller only: registered for VAT, invoices get VAT 18% (ADR-27)
   createdAt?: string; // YYYY-MM-DD first saved; missing on data saved before this field existed
 };
 
@@ -32,6 +33,8 @@ export type Invoice = {
   totalTetri: number; // amount to pay, after discount
   discountPct?: number; // 0–100, up to 2 decimals (shown only; totalTetri is exact); missing on invoices saved before discounts existed
   subtotalTetri?: number; // sum of lines before discount
+  vatTetri?: number; // VAT 18% in this invoice; missing = no VAT (seller not a VAT payer) (ADR-27)
+  vatIncluded?: boolean; // true: prices include VAT, totalTetri already has it; false: VAT was added on top of the discounted sum
   note: string;
   status?: "draft"; // missing = issued (ADR-23)
   cancelledOn?: string; // YYYY-MM-DD it was cancelled; it then counts as 0 (ADR-23)

@@ -18,7 +18,8 @@ Next.js 16 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS 4, Vites
 | `diffText` | `src/lib/` | Character diff (same / extra / missing), slid to word boundaries. Used by `FileCheck`. |
 | `latinToGeorgian`, `georgianToLatin` | `src/lib/georgianLayout.ts` | Georgian phonetic QWERTY layout, 1:1 per character (keeps caret position). |
 | `evaluateExpression`, `formatCalcResult` | `src/lib/calc.ts` | Safe calculator parser (no eval) for the number pad; "," decimals, never negative. |
-| `invoice.ts` | `src/lib/` | Line totals (qty in thousandths × price in tetri), money formatting, invoice number `YYYYMMDD-N`. Discount: `discountTetri` (any 0–100% with 2 decimals, half up), `discountFromTotal` (agreed total → discount + %), `parseDiscountPct`, `formatPct`; `DISCOUNTS` = quick buttons. |
+| `invoice.ts` | `src/lib/` | Line totals (qty in thousandths × price in tetri), money formatting, invoice number `YYYYMMDD-N`. Discount: `discountTetri` (any 0–100% with 2 decimals, half up), `discountFromTotal` (agreed total → discount + %), `parseDiscountPct`, `formatPct`; `DISCOUNTS` = quick buttons. VAT: `vatTetri` (included or on top), `VAT_PCT` (ADR-27). |
+| `sendInvoice.ts` | `src/lib/` | "Send to client" e-mail text (Georgian) + Gmail compose / `mailto:` links (ADR-29). |
 | `invoiceStatus.ts` | `src/lib/` | Draft → issued (paid/unpaid) → cancelled (ADR-23/24): `issue`, `editDraft`, `deleteDraft`, `cancel`, `setPaid`, `statusOf`, `waitingTetri`, `isSale`, `amountNow`. Pure, on `Data`. |
 | `layoutInvoice`, `documentCode`, `MAX_INVOICE_LINES` | `src/lib/invoiceLayout.ts` | A4 page plan (10 slots / 22 + 18, max 40) and the content fingerprint printed by the signature. |
 | `validate.ts` | `src/lib/` | Field checks (email, Georgian IBAN with checksum, tax ID 9 / personal no. 11 digits, phone); return an error key or "". |

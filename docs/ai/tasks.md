@@ -8,15 +8,17 @@
 
 ## Backlog
 - Business analytics (user's ideas): returning vs one-time clients, client/product "drivers" (share of revenue, Pareto), products bought together, seasonality, clients who stopped buying. Demo data already has these patterns.
-- VAT (18%) option.
 - Later: a backend + accounts (sync between devices).
+- VAT follow-ups (ADR-27): 0% / VAT-free products, credit notes if VAT payers need them; landing/FAQ line about VAT (say it is not the rs.ge tax invoice).
 - Logo on the invoice. Demo data with a few drafts/cancelled invoices.
 - From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name. From the QA report: `/words` and `/tests` pages are Georgian-only; on a failed save, highlight and focus the bad invoice line.
-- Direct PDF download/email send (now: print dialog).
+- Send with the PDF attached (ADR-29 follow-ups): in-browser PDF + phone Share sheet; direct Gmail sending needs a backend. "Sent on" date and reminder e-mails, with due dates.
 - Georgian web font: Geist has no Georgian glyphs, Georgian text uses the system font.
 - Maybe: redirect page for the old `/en/` address (404 since ADR-20); install hint for Safari/iPhone (no install prompt there).
 
 ## Done
+- 2026-12-18: "Send to client" (ADR-29): after Save as PDF (or by its button) Gmail / the mail app opens with the client address, subject and Georgian text; the user attaches the PDF. A missing address is typed there and saved on the customer.
+- 2026-12-18: VAT 18% (ADR-27): seller "VAT payer" checkbox, prices include VAT by default or VAT on top per invoice, VAT rows on the form and sheet, "დღგ-ს გადამხდელი" by the seller code, VAT in backups (JSON, Excel, CSV). Needed: Georgian VAT payers couldn't use the tool without it.
 - 2026-12-18: Backup is one Excel file (ADR-26): save my work / open saved file, editable customers, products and my details, edited invoices refused, welcome card on an empty app. Tested with a file re-saved by real Excel: fixed prices Excel stores as 2.2000000000000002, and a restored demo-mode file being deleted on the next load. 2026-12-18: the user wants Save/Open shown more: "Save / Open" button in the app header on every page, landing feature card and FAQ answer about it.
 - 2026-12-15: Backup (ADR-25): JSON download/restore (replace, safety copy first), invoice list CSV, customers/products CSV export + import with a skipped-row report, reminder banner after 7 days without a backup, ⌘K "Download backup".
 - 2026-12-15 (QA report fixes): Georgian keyboard off by default in EN/RU; "Issue" and "Mark as paid" open a confirm step on the page (no browser popup: some browsers auto-accept those); Print's "Issue it now?" says it locks; language switch updates `?lang=`; invoice list shows 50 at a time ("Show more") + "Clear filters"; note that the sheet is always Georgian; product field hint.

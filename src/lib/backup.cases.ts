@@ -8,6 +8,14 @@ import { generateDemoData } from "./demoData";
 import { priceToTetri } from "./invoice";
 
 const D: Data = generateDemoData("2026-12-11");
+/** A VAT payer (ADR-27): one invoice with VAT on top, one with VAT included. */
+const DV: Data = {
+  ...D,
+  seller: { ...D.seller!, vatPayer: true },
+  invoices: D.invoices.map((i, n) =>
+    n === 0 ? { ...i, vatTetri: 1800, vatIncluded: false, totalTetri: i.totalTetri + 1800 } : n === 1 ? { ...i, vatTetri: 1525, vatIncluded: true } : i,
+  ),
+};
 const json = (x: unknown) => JSON.stringify(x);
 let n = 0;
 const id = () => `id-${++n}`;
@@ -58,6 +66,11 @@ export const BACKUP_CHECKS: Record<string, () => string> = {
     const r = parseBackup(json(makeBackup(D, "2026-12-11")));
     return "error" in r ? r.error : String(json(r.data) === json(D) && r.exportedAt === "2026-12-11");
   },
+  "backup round trip keeps VAT": () => {
+    const r = parseBackup(json(makeBackup(DV, "2026-12-11")));
+    return "error" in r ? r.error : String(json(r.data) === json(DV));
+  },
+  "invoice with a text VAT": () => broken((d) => ((d.invoices as Record<string, unknown>[])[0].vatTetri = "18")),
   "not JSON": () => err("hello"),
   "another app's JSON": () => err(json({ invoices: [] })),
   "backup from a newer version": () => err(json({ ...makeBackup(D, "2026-12-11"), version: 99 })),
@@ -81,6 +94,15 @@ export const BACKUP_CHECKS: Record<string, () => string> = {
   "Excel: every record comes back": () => {
     const r = fromWorkbook(asRead(D), id);
     return "error" in r ? r.error : String(sameBusiness(r.data, D) && r.exportedAt === "2026-12-11");
+  },
+  "Excel: VAT payer and invoice VAT come back": () => {
+    const r = fromWorkbook(asRead(DV), id);
+    return "error" in r ? r.error : String(sameBusiness(r.data, DV));
+  },
+  "Excel: file saved before VAT (no vat column) opens": () => {
+    const m = asRead(D);
+    m.set(SHEET.invoices, m.get(SHEET.invoices)!.map((r) => r.filter((_, c) => c !== 8)));
+    return fromWb(m);
   },
   "Excel: hidden data split over several cells": () => String(asRead(D).get(SHEET.data)!.length > 2),
   "Excel: invoice total edited": () => edited(SHEET.invoices, (r) => void (r[1][7] = "1")),
@@ -135,6 +157,8 @@ export const BACKUP_CASES: ReadonlyArray<readonly [string, string]> = [
   ["CSV round trip (Georgian, quotes, ; and formulas)", "true"],
   ["CSV starts with a BOM for Excel", "true"],
   ["backup round trip keeps every record", "true"],
+  ["backup round trip keeps VAT", "true"],
+  ["invoice with a text VAT", "broken"],
   ["not JSON", "notJson"],
   ["another app's JSON", "notBackup"],
   ["backup from a newer version", "newerVersion"],
@@ -146,6 +170,8 @@ export const BACKUP_CASES: ReadonlyArray<readonly [string, string]> = [
   ["counter below an invoice number is raised", "true"],
   ["invoice CSV: header + one row per invoice", "true"],
   ["Excel: every record comes back", "true"],
+  ["Excel: VAT payer and invoice VAT come back", "true"],
+  ["Excel: file saved before VAT (no vat column) opens", "ok skip -"],
   ["Excel: hidden data split over several cells", "true"],
   ["Excel: invoice total edited", "invoicesEdited"],
   ["Excel: invoice line edited", "invoicesEdited"],

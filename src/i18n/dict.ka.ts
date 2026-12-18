@@ -39,6 +39,7 @@ export const ka = {
     styleColor: "ფერადი",
     stylePlain: "შავ-თეთრი",
     fileName: "ინვოისი-{n}",
+    send: { button: "კლიენტთან გაგზავნა", hint: "წერილი გაიხსნება მზა სახით. დაურთეთ შენახული PDF: {file}.pdf", to: "კლიენტის ელ-ფოსტა", gmail: "Gmail-ში გახსნა", other: "სხვა ელ-ფოსტის აპი" },
     priceChanged: {
       title: "ფასები შეიცვალა ამ ინვოისის შემდეგ ({date}):",
       line: "{name}: ინვოისში {was} ₾, ახლა {now} ₾",
@@ -97,7 +98,7 @@ export const ka = {
       email: "ელ-ფოსტა",
       iban: "საბანკო ანგარიში (IBAN, GE...)",
     },
-    me: { heading: "ჩემი მონაცემები (გამყიდველი)" },
+    me: { heading: "ჩემი მონაცემები (გამყიდველი)", vatPayer: "დღგ-ს გადამხდელი (18%)", vatPayerHint: "ინვოისზე ჩანს დღგ 18%. ფასები ნაგულისხმევად შეიცავს დღგ-ს." },
     backup: {
       menu: "შენახვა / გახსნა",
       heading: "შენახვა და გაგრძელება",
@@ -165,6 +166,11 @@ export const ka = {
       agreedTotalError: "შეიყვანეთ ნულზე მეტი თანხა, არაუმეტეს ჯამისა",
       subtotal: "ჯამი",
       discountRow: "ფასდაკლება {pct}%",
+      vat: "დღგ {pct}%",
+      vatIncluded: "ფასები დღგ-ს ჩათვლით",
+      vatOnTop: "დღგ ზემოდან დაემატოს",
+      vatRow: "დღგ {pct}%",
+      vatIncludedRow: "მ.შ. დღგ {pct}%",
       toPay: "სულ გადასახდელი",
       note: "შენიშვნა (არასავალდებულო)",
       saveAndView: "შენახვა და ნახვა",

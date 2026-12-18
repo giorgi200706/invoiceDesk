@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { amountToGeorgianWords } from "@/lib/amountToGeorgianWords";
-import { formatPct, formatTetri, lineTotalTetri, priceToTetri, tetriToAmountString } from "@/lib/invoice";
+import { formatPct, formatTetri, lineTotalTetri, priceToTetri, tetriToAmountString, VAT_PCT } from "@/lib/invoice";
+import { beforeVatTetri } from "@/lib/invoiceStatus";
 import { documentCode, layoutInvoice } from "@/lib/invoiceLayout";
 import { LogoMark } from "./brand/Logo";
 import type { Invoice, Line, Party } from "./store";
@@ -51,6 +52,7 @@ function PartyBlock({ title, p }: { title: string; p: Party }) {
       <div className="mt-1 space-y-px text-[10px] leading-snug text-slate-700">
         <div>
           {p.kind === "company" ? "საიდენტიფიკაციო კოდი" : "პირადი ნომერი"}: {p.code}
+          {p.vatPayer && " · დღგ-ს გადამხდელი"}
         </div>
         {p.address && <div className="break-words">{p.address}</div>}
         {p.phone && <div>ტელ: {p.phone}</div>}
@@ -267,21 +269,29 @@ function Signatures({ inv, code }: { inv: Invoice; code: string }) {
 }
 
 function Totals({ inv }: { inv: Invoice }) {
-  const sub = inv.subtotalTetri ?? inv.totalTetri;
+  const net = beforeVatTetri(inv);
+  const sub = inv.subtotalTetri ?? net;
+  const vatOnTop = inv.vatIncluded === false && inv.vatTetri !== undefined;
   return (
     <div className="mt-4 flex flex-col items-end">
       <div className="w-[86mm] text-[11px] tabular-nums">
-        {inv.subtotalTetri && inv.subtotalTetri > inv.totalTetri ? (
-          <>
-            <div className="flex justify-between py-0.5">
-              <span className="text-slate-600">ჯამი</span>
-              <span>{formatTetri(sub)} ₾</span>
-            </div>
-            <div className="flex justify-between py-0.5">
-              <span className="text-slate-600">ფასდაკლება {formatPct(inv.discountPct ?? 0)}%</span>
-              <span>−{formatTetri(sub - inv.totalTetri)} ₾</span>
-            </div>
-          </>
+        {sub > net || vatOnTop ? (
+          <div className="flex justify-between py-0.5">
+            <span className="text-slate-600">ჯამი</span>
+            <span>{formatTetri(sub)} ₾</span>
+          </div>
+        ) : null}
+        {sub > net ? (
+          <div className="flex justify-between py-0.5">
+            <span className="text-slate-600">ფასდაკლება {formatPct(inv.discountPct ?? 0)}%</span>
+            <span>−{formatTetri(sub - net)} ₾</span>
+          </div>
+        ) : null}
+        {vatOnTop ? (
+          <div className="flex justify-between py-0.5">
+            <span className="text-slate-600">დღგ {VAT_PCT}%</span>
+            <span>+{formatTetri(inv.vatTetri!)} ₾</span>
+          </div>
         ) : null}
         <div
           className="mt-1 flex items-baseline justify-between border-t-2 pt-1.5 font-bold"
@@ -290,6 +300,12 @@ function Totals({ inv }: { inv: Invoice }) {
           <span className="text-[11px]">სულ გადასახდელი</span>
           <span className={`text-[17px] ${inv.cancelledOn ? "line-through opacity-50" : ""}`}>{formatTetri(inv.totalTetri)} ₾</span>
         </div>
+        {inv.vatIncluded && inv.vatTetri !== undefined && (
+          <div className="flex justify-between py-0.5 text-[10px] text-slate-600">
+            <span>მ.შ. დღგ {VAT_PCT}%</span>
+            <span>{formatTetri(inv.vatTetri)} ₾</span>
+          </div>
+        )}
         {/* Cancelled (ADR-23): the old amount stays readable, what is owed now is 0 */}
         {inv.cancelledOn && (
           <div className="mt-1 flex items-baseline justify-between font-bold text-red-600">
