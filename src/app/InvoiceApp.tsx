@@ -13,7 +13,7 @@ import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
 import { amountNow, cancel, counterOf, deleteDraft, editDraft, isDraft, issue, setPaid, statusOf, type Status } from "@/lib/invoiceStatus";
 import { formatDisplayDate } from "@/lib/calendar";
 import { buildIndex, searchIndex } from "@/lib/search";
-import { BackupBanner, BackupCard, downloadCsv } from "./Backup";
+import { BackupBanner, BackupCard, Welcome, downloadCsv } from "./Backup";
 import { invoicesTable } from "@/lib/backup";
 import { Combobox } from "./Combobox";
 import { Dashboard } from "./Dashboard";
@@ -240,7 +240,8 @@ export function InvoiceApp() {
   if (!data) return null;
 
   // Not in demo mode (?demo=1: data in memory only, nothing to lose).
-  const banner = new URLSearchParams(location.search).get("demo") !== "1" && <BackupBanner data={data} />;
+  const real = new URLSearchParams(location.search).get("demo") !== "1";
+  const banner = real && <BackupBanner data={data} />;
   const viewing = invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
   if (viewing && editing === viewing.number && isDraft(viewing)) {
     return (
@@ -277,6 +278,7 @@ export function InvoiceApp() {
 
   return (
     <main className={`mx-auto flex w-full flex-col gap-6 px-4 py-8 ${tab === "dashboard" ? "max-w-6xl" : "max-w-4xl"}`}>
+      {real && <Welcome data={data} />}
       {banner}
       {/* The dashboard has its own gradient heading */}
       {tab !== "dashboard" && <h1 className="text-2xl font-semibold tracking-tight">{t.app.titles[tab]}</h1>}

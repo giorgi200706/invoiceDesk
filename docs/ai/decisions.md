@@ -94,7 +94,16 @@ From the invoice user stories (product.md):
 - The new-invoice form lives in sessionStorage until saved, so leaving the page loses nothing; "Start over" clears it. "+ New product" adds a product from inside the form and refuses a name already in the list.
 
 ## ADR-25: Backup = JSON file, restore replaces; CSV for spreadsheets (2026-12-15)
+File format and customer/product CSV superseded by ADR-26; restore-replaces, safety copy, reminder and invoice-list CSV still hold.
 Data lives in one browser (ADR-7), so clearing site data wipes a business. User's choices:
 - JSON backup `{app: "invoice-desk", version, exportedAt, data}` holds everything. Restore **replaces** all data after an on-page confirm with counts; the current data is downloaded first, so a wrong restore can be undone. No merge (invoice numbers and the counter make it error-prone). Every field is checked before anything is written; the counter is raised to the highest invoice number (ADR-8). A newer `version` is refused.
 - CSV: invoice list out (the rows the filters show); customers and products out and in. Import upserts (customers by ID code, products by name), validates each row like the forms and skips bad rows with a report. CSV can't restore a whole business (no seller, lines, counter). Writes "," + UTF-8 BOM; reads "," or ";". Cells that Excel would run as formulas get a leading `'`.
 - Reminder banner when there are invoices and no JSON backup in 7+ days (`kvitari-last-backup`); "Later" hides it for the session; never in demo mode.
+
+## ADR-26: Backup = one Excel file to "save and continue" (2026-12-18)
+User's goal: save your work at the end of a session, open the file next time (any browser or device) and continue as if there was no pause. User's choices:
+- One `.xlsx` is the only backup (old `.json` backups still restore). Sheets: Invoices, Lines, Customers, Products, My details, plus a hidden `_data` sheet with the exact invoices + counter as JSON.
+- Customers, products and my details can be edited in Excel and come back checked like the forms (bad or duplicate customer/product rows are left out and listed before confirming; bad my details refuse the file). Invoices can't be edited (ADR-23): import rebuilds the Invoices/Lines sheets from `_data` and refuses the file if they differ (amounts compared as numbers, so Excel's 3 vs 3.00 is no edit).
+- An empty app (not demo) greets with "Continue from your saved file" / "Start fresh".
+- Only business records come back; not settings or a half-filled new invoice.
+- Own minimal xlsx writer/reader (`src/lib/xlsx.ts`, zip via the platform's CompressionStream), no library: SheetJS on npm is outdated with known issues, exceljs is heavy. Loaded only when saving/opening. Codes and phones are text cells so Excel keeps leading zeros.

@@ -1,27 +1,16 @@
 /**
- * Checks for backup + CSV (Vitest + /tests). Each check returns a short string, compared with the expected value.
+ * Checks for backup: JSON, Excel workbook mapping, CSV (Vitest + /tests). Each check returns a short string, compared with the expected value.
  */
 import type { Data } from "../app/store";
-import {
-  customersTable,
-  importCustomers,
-  importProducts,
-  invoicesTable,
-  makeBackup,
-  needsBackup,
-  parseBackup,
-  productsTable,
-  type ImportOutcome,
-} from "./backup";
+import { fromWorkbook, invoicesTable, makeBackup, needsBackup, parseBackup, SHEET, toWorkbook } from "./backup";
 import { parseCsv, toCsv } from "./csv";
 import { generateDemoData } from "./demoData";
+import { priceToTetri } from "./invoice";
 
 const D: Data = generateDemoData("2026-12-11");
 const json = (x: unknown) => JSON.stringify(x);
 let n = 0;
 const id = () => `id-${++n}`;
-const outcome = (r: ImportOutcome) =>
-  "error" in r ? r.error : `+${r.added} ~${r.updated} skip ${r.skipped.map((s) => `${s.row}:${s.error}`).join(",") || "-"}`;
 const err = (text: string) => {
   const r = parseBackup(text);
   return "error" in r ? r.error : "ok";
@@ -30,6 +19,24 @@ const broken = (fn: (d: Record<string, unknown>) => void) => {
   const b = JSON.parse(json(makeBackup(D, "2026-12-11")));
   fn(b.data);
   return err(json(b));
+};
+
+/** The workbook as readXlsx returns it: sheet name → text cells (numbers as Excel writes them). */
+export const asRead = (d: Data) => new Map(toWorkbook(d, "2026-12-11").map((s) => [s.name, s.rows.map((r) => r.map(String))]));
+/** Same business, ignoring what a restore may change: new ids, price written as 1.5 instead of "1,50". */
+export const sameBusiness = (a: Data, b: Data) => {
+  const people = (d: Data) => json(d.customers.map((c) => ({ ...c, id: "" })));
+  const goods = (d: Data) => json(d.products.map((p) => [p.name, p.unit, priceToTetri(p.price), p.createdAt]));
+  return json(a.invoices) === json(b.invoices) && a.counter === b.counter && json(a.seller) === json(b.seller) && people(a) === people(b) && goods(a) === goods(b);
+};
+const fromWb = (m: Map<string, string[][]>) => {
+  const r = fromWorkbook(m, id);
+  return "error" in r ? r.error : `ok skip ${r.skipped.map((s) => `${s.sheet}:${s.error}`).join(",") || "-"}`;
+};
+const edited = (sheet: string, fn: (rows: string[][]) => void) => {
+  const m = asRead(D);
+  fn(m.get(sheet)!);
+  return fromWb(m);
 };
 
 /** [input as JSON, expected parse as JSON]. */
@@ -71,23 +78,45 @@ export const BACKUP_CHECKS: Record<string, () => string> = {
     const t = invoicesTable(D.invoices);
     return String(t.length === D.invoices.length + 1 && t[0][0] === "number" && t[1].length === t[0].length);
   },
-  "customers CSV export → import: all updated, none added": () =>
-    outcome(importCustomers(D, parseCsv(toCsv(customersTable(D.customers))), id)) === `+0 ~${D.customers.length} skip -` ? "ok" : "differs",
-  "products CSV export → import: all updated, none added": () =>
-    outcome(importProducts(D, parseCsv(toCsv(productsTable(D.products))), id)) === `+0 ~${D.products.length} skip -` ? "ok" : "differs",
-  "customers import: kind from code, bad rows skipped": () =>
-    outcome(
-      importCustomers(
-        { ...D, customers: [] },
-        parseCsv("Name;Code;Email\nშპს ალფა;123456789;\nნინო;01001012345;\nბეტა;12345;\n;123456780;\nგამა;223456789;bad"),
-        id,
-      ),
-    ),
-  "customers import: missing columns": () => outcome(importCustomers(D, parseCsv("title,id\nx,1"), id)),
-  "products import: unit default, bad price skipped": () => {
-    const r = importProducts({ ...D, products: [] }, parseCsv("name,price\nპური,\"1,50\"\nრძე,0\nყველი,abc"), id);
-    return outcome(r) + ("error" in r ? "" : ` unit ${r.data.products[0].unit}`);
+  "Excel: every record comes back": () => {
+    const r = fromWorkbook(asRead(D), id);
+    return "error" in r ? r.error : String(sameBusiness(r.data, D) && r.exportedAt === "2026-12-11");
   },
+  "Excel: hidden data split over several cells": () => String(asRead(D).get(SHEET.data)!.length > 2),
+  "Excel: invoice total edited": () => edited(SHEET.invoices, (r) => void (r[1][7] = "1")),
+  "Excel: invoice line edited": () => edited(SHEET.lines, (r) => void (r[1][2] = "x")),
+  "Excel: invoice row deleted": () => edited(SHEET.invoices, (r) => void r.splice(1, 1)),
+  "Excel: total shown as 3.00 is not an edit": () => edited(SHEET.invoices, (r) => void (r[1][7] = Number(r[1][7]).toFixed(2))),
+  "Excel: edited customer phone comes in": () => {
+    const m = asRead(D);
+    m.get(SHEET.customers)![1][4] = "555 11 22 33";
+    const r = fromWorkbook(m, id);
+    return "error" in r ? r.error : r.data.customers[0].phone;
+  },
+  "Excel: bad customer code and a duplicate are skipped, blank rows ignored": () =>
+    edited(SHEET.customers, (r) => {
+      r.push([...r[2]], ["", "", ""]);
+      r[1][0] = "company";
+      r[1][2] = "12345";
+    }),
+  "Excel: bad product price skipped, empty unit = ც": () => {
+    const m = asRead(D);
+    const p = m.get(SHEET.products)!;
+    p[1][2] = "0";
+    p[2][1] = "";
+    const r = fromWorkbook(m, id);
+    return "error" in r ? r.error : `${r.skipped.map((s) => `${s.sheet}${s.row}:${s.error}`)} ${r.data.products[0].unit}`;
+  },
+  "Excel: invalid my details": () => edited(SHEET.me, (r) => void (r.find((x) => x[0] === "code")![1] = "12")),
+  "Excel: my details emptied → no seller": () => {
+    const m = asRead(D);
+    m.get(SHEET.me)!.forEach((x, i) => i && (x[1] = ""));
+    const r = fromWorkbook(m, id);
+    return "error" in r ? r.error : String(r.data.seller);
+  },
+  "Excel: no hidden data sheet": () => fromWb(new Map([...asRead(D)].filter(([k]) => k !== SHEET.data))),
+  "Excel: hidden data from another app": () => edited(SHEET.data, (r) => void r.splice(1, r.length, ['{"app":"x"}'])),
+  "Excel: Customers sheet deleted": () => fromWb(new Map([...asRead(D)].filter(([k]) => k !== SHEET.customers))),
   "reminder: invoices and no backup": () => String(needsBackup(3, null, "2026-12-15")),
   "reminder: backup 6 days ago": () => String(needsBackup(3, "2026-12-09", "2026-12-15")),
   "reminder: backup 7 days ago": () => String(needsBackup(3, "2026-12-08", "2026-12-15")),
@@ -108,11 +137,20 @@ export const BACKUP_CASES: ReadonlyArray<readonly [string, string]> = [
   ["invoice lines not a list", "broken"],
   ["counter below an invoice number is raised", "true"],
   ["invoice CSV: header + one row per invoice", "true"],
-  ["customers CSV export → import: all updated, none added", "ok"],
-  ["products CSV export → import: all updated, none added", "ok"],
-  ["customers import: kind from code, bad rows skipped", "+2 ~0 skip 4:codeLengthCompany,5:nameRequired,6:email"],
-  ["customers import: missing columns", "noHeader"],
-  ["products import: unit default, bad price skipped", "+1 ~0 skip 3:priceInvalid,4:priceInvalid unit ც"],
+  ["Excel: every record comes back", "true"],
+  ["Excel: hidden data split over several cells", "true"],
+  ["Excel: invoice total edited", "invoicesEdited"],
+  ["Excel: invoice line edited", "invoicesEdited"],
+  ["Excel: invoice row deleted", "invoicesEdited"],
+  ["Excel: total shown as 3.00 is not an edit", "ok skip -"],
+  ["Excel: edited customer phone comes in", "555 11 22 33"],
+  ["Excel: bad customer code and a duplicate are skipped, blank rows ignored", "ok skip customers:codeLengthCompany,customers:duplicate"],
+  ["Excel: bad product price skipped, empty unit = ც", "products2:priceInvalid ც"],
+  ["Excel: invalid my details", "sellerInvalid"],
+  ["Excel: my details emptied → no seller", "null"],
+  ["Excel: no hidden data sheet", "notBackup"],
+  ["Excel: hidden data from another app", "notBackup"],
+  ["Excel: Customers sheet deleted", "broken"],
   ["reminder: invoices and no backup", "true"],
   ["reminder: backup 6 days ago", "false"],
   ["reminder: backup 7 days ago", "true"],

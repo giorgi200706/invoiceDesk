@@ -1,11 +1,12 @@
 /**
- * Backup and spreadsheet exchange (ADR-25). A JSON backup holds all of `Data` and restores it
- * whole (replace, never merge). CSV: invoice list out; customers and products in and out.
+ * Backup (ADR-25, ADR-26). The backup is an Excel workbook (toWorkbook / fromWorkbook); older JSON
+ * backups still restore (parseBackup). Restore replaces everything, never merges. CSV: invoice list out.
  * Everything read from a file is checked here: a bad file never reaches storage.
  */
 
 import type { Data, Invoice, Party, Product } from "../app/store";
-import { priceToTetri, tetriToAmountString } from "./invoice";
+import { lineTotalTetri, parseQuantity, priceToTetri, tetriToAmountString } from "./invoice";
+import type { Cell, Sheet } from "./xlsx";
 import { counterOf, statusOf } from "./invoiceStatus";
 import {
   validateCode,
@@ -92,85 +93,171 @@ export function parseBackup(text: string): { data: Data; exportedAt: string } | 
 
 // ---------- CSV ----------
 
-export const INVOICE_COLUMNS = ["number", "date", "status", "buyer", "buyer_code", "subtotal", "discount_pct", "total", "paid_on", "cancelled_on", "note"];
+export const INVOICE_COLUMNS = ["number", "date", "status", "buyer", "buyer_code", "subtotal", "discount_pct", "total", "paid_on", "cancelled_on", "cancel_reason", "note"];
 export const CUSTOMER_COLUMNS = ["kind", "name", "code", "address", "phone", "email", "iban"] as const;
 export const PRODUCT_COLUMNS = ["name", "unit", "price"] as const;
 
 const money = (t: number | undefined) => (t === undefined ? "" : tetriToAmountString(t));
 
+/** Invoice list as text cells (CSV for the accountant, and the base of the Excel "Invoices" sheet). */
 export const invoicesTable = (invoices: readonly Invoice[]): string[][] => [
   INVOICE_COLUMNS,
   ...invoices.map((i) => [
     i.number, i.date, statusOf(i), i.buyer.name, i.buyer.code, money(i.subtotalTetri ?? i.totalTetri),
-    String(i.discountPct ?? 0), money(i.totalTetri), i.paidOn ?? "", i.cancelledOn ?? "", i.note,
+    String(i.discountPct ?? 0), money(i.totalTetri), i.paidOn ?? "", i.cancelledOn ?? "", i.cancelReason ?? "", i.note,
   ]),
 ];
 
-export const customersTable = (c: readonly Party[]): string[][] => [
-  [...CUSTOMER_COLUMNS],
-  ...c.map((p) => CUSTOMER_COLUMNS.map((k) => p[k])),
-];
+// ---------- Excel workbook (ADR-26) ----------
 
-export const productsTable = (p: readonly Product[]): string[][] => [
-  [...PRODUCT_COLUMNS],
-  ...p.map((x) => PRODUCT_COLUMNS.map((k) => x[k])),
-];
+export const SHEET = { invoices: "Invoices", lines: "Lines", customers: "Customers", products: "Products", me: "My details", data: "_data" } as const;
+const MONEY_COLS = new Set([5, 6, 7]); // subtotal, discount %, total: real numbers so Excel can sum them
+const CHUNK = 30_000; // Excel cells hold at most 32 767 characters
 
-export type ImportError = Exclude<ValidationError, ""> | "priceInvalid";
-export type ImportResult = { data: Data; added: number; updated: number; skipped: { row: number; error: ImportError }[] };
-/** "noHeader": the first row lacks the required column names. */
-export type ImportOutcome = ImportResult | { error: "noHeader" };
+/** Invoices + Lines sheets, read-only views of the invoices. Import rebuilds them to detect edits. */
+function invoiceSheets(invoices: readonly Invoice[]): { inv: Cell[][]; lines: Cell[][] } {
+  const [head, ...rows] = invoicesTable(invoices);
+  return {
+    inv: [head, ...rows.map((r) => r.map((v, c): Cell => (MONEY_COLS.has(c) ? Number(v) : v)))],
+    lines: [
+      ["invoice", "line", "name", "unit", "qty", "price", "total"],
+      ...invoices.flatMap((i) =>
+        i.lines.map((l, n): Cell[] => [
+          i.number, n + 1, l.name, l.unit, (parseQuantity(l.qty) ?? 0) / 1000,
+          (priceToTetri(l.price) ?? 0) / 100, (lineTotalTetri(l.qty, l.price) ?? 0) / 100,
+        ]),
+      ),
+    ],
+  };
+}
+
+/** The whole business as sheets. Invoices + counter also go, exact, into the hidden "_data" sheet. */
+export function toWorkbook(d: Data, today: string): Sheet[] {
+  const { inv, lines } = invoiceSheets(d.invoices);
+  const json = JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: today, sellerId: d.seller?.id, invoices: d.invoices, counter: d.counter });
+  return [
+    { name: SHEET.invoices, rows: inv, textCols: [4] },
+    { name: SHEET.lines, rows: lines },
+    {
+      name: SHEET.customers,
+      rows: [[...CUSTOMER_COLUMNS, "added"], ...d.customers.map((c) => [...CUSTOMER_COLUMNS.map((k) => c[k]), c.createdAt ?? ""])],
+      textCols: [0, 1, 2, 3, 4, 5, 6, 7],
+    },
+    {
+      name: SHEET.products,
+      rows: [[...PRODUCT_COLUMNS, "added"], ...d.products.map((p) => [p.name, p.unit, (priceToTetri(p.price) ?? 0) / 100, p.createdAt ?? ""])],
+      textCols: [0, 1, 3],
+    },
+    { name: SHEET.me, rows: [["field", "value"], ...CUSTOMER_COLUMNS.map((k) => [k, d.seller?.[k] ?? ""])], textCols: [1] },
+    { name: SHEET.data, rows: [["json"], ...Array.from({ length: Math.ceil(json.length / CHUNK) }, (_, i) => [json.slice(i * CHUNK, (i + 1) * CHUNK)])], hidden: true },
+  ];
+}
+
+export type ImportError = Exclude<ValidationError, ""> | "priceInvalid" | "duplicate";
+export type Skipped = { sheet: "customers" | "products"; row: number; error: ImportError };
+export type WorkbookError = BackupError | "invoicesEdited" | "sellerInvalid";
 
 /** Header names → column index, case and spaces ignored, so columns may come in any order. */
-function columns(header: string[], required: readonly string[]): Map<string, number> | null {
-  const m = new Map(header.map((h, i) => [h.trim().toLowerCase(), i]));
+function columns(header: string[] | undefined, required: readonly string[]): Map<string, number> | null {
+  const m = new Map((header ?? []).map((h, i) => [h.trim().toLowerCase(), i]));
   return required.every((k) => m.has(k)) ? m : null;
 }
 
-/** Upserts customers by ID code. Kind comes from the "kind" column, else from the code length (11 = person). */
-export function importCustomers(d: Data, rows: string[][], newId: () => string): ImportOutcome {
-  const col = rows.length ? columns(rows[0], ["name", "code"]) : null;
-  if (!col) return { error: "noHeader" };
-  const get = (r: string[], k: string) => (col.has(k) ? (r[col.get(k)!] ?? "").trim() : "");
-  const list = [...d.customers];
-  const res: ImportResult = { data: d, added: 0, updated: 0, skipped: [] };
-  rows.slice(1).forEach((r, i) => {
-    const code = get(r, "code");
-    const k = get(r, "kind").toLowerCase();
-    const kind = k === "company" || k === "person" ? k : code.length === 11 ? "person" : "company";
-    const p = {
-      kind, name: get(r, "name"), code, address: get(r, "address"), phone: get(r, "phone"),
-      email: get(r, "email"), iban: get(r, "iban").replace(/\s/g, "").toUpperCase(),
-    } as const;
-    const error = validateName(p.name) || validateCode(code, kind) || validateEmail(p.email) || validatePhone(p.phone) || validateIban(p.iban);
-    if (error) return void res.skipped.push({ row: i + 2, error });
-    const at = list.findIndex((c) => c.code === code);
-    if (at >= 0) list[at] = { ...list[at], ...p };
-    else list.push({ id: newId(), ...p });
-    res[at >= 0 ? "updated" : "added"]++;
-  });
-  res.data = { ...d, customers: list };
-  return res;
+/** A customer / seller from named cells, checked like the forms. Kind from "kind", else from the code length (11 = person). */
+function partyFrom(get: (k: string) => string): { p: Omit<Party, "id">; error: ImportError | "" } {
+  const code = get("code");
+  const k = get("kind").toLowerCase();
+  const kind = k === "company" || k === "person" ? k : code.length === 11 ? "person" : "company";
+  const p = {
+    kind, name: get("name"), code, address: get("address"), phone: get("phone"),
+    email: get("email"), iban: get("iban").replace(/\s/g, "").toUpperCase(),
+  } as const;
+  return { p, error: validateName(p.name) || validateCode(code, kind) || validateEmail(p.email) || validatePhone(p.phone) || validateIban(p.iban) };
 }
 
-/** Upserts products by name. Unit defaults to "ც" (pieces); price must be above 0. */
-export function importProducts(d: Data, rows: string[][], newId: () => string): ImportOutcome {
-  const col = rows.length ? columns(rows[0], ["name", "price"]) : null;
-  if (!col) return { error: "noHeader" };
-  const get = (r: string[], k: string) => (col.has(k) ? (r[col.get(k)!] ?? "").trim() : "");
-  const list = [...d.products];
-  const res: ImportResult = { data: d, added: 0, updated: 0, skipped: [] };
-  rows.slice(1).forEach((r, i) => {
-    const p = { name: get(r, "name"), unit: get(r, "unit") || "ც", price: get(r, "price").replace(/\s/g, "") };
-    const error: ImportError | "" = validateName(p.name) || (priceToTetri(p.price) === null ? "priceInvalid" : "");
-    if (error) return void res.skipped.push({ row: i + 2, error });
-    const at = list.findIndex((x) => x.name === p.name);
-    if (at >= 0) list[at] = { ...list[at], ...p };
-    else list.push({ id: newId(), ...p });
-    res[at >= 0 ? "updated" : "added"]++;
+/** Cells match when equal; number cells (amounts, qty) match as values, so 3 = "3.00". */
+const sameCell = (x: string | undefined, y: Cell) =>
+  typeof y === "number" ? (x ?? "").trim() !== "" && Math.round(Number(x) * 1000) === Math.round(y * 1000) : (x ?? "") === y;
+const trimRows = <T>(rows: T[][], empty: (v: T) => boolean) => {
+  const out = rows.map((r) => {
+    const x = [...r];
+    while (x.length && empty(x[x.length - 1])) x.pop();
+    return x;
   });
-  res.data = { ...d, products: list };
-  return res;
+  while (out.length && !out[out.length - 1].length) out.pop();
+  return out;
+};
+function sameSheet(got: string[][] | undefined, want: Cell[][]): boolean {
+  const a = trimRows(got ?? [], (v) => v === "");
+  const b = trimRows(want, (v) => v === "");
+  return a.length === b.length && b.every((row, r) => a[r].length === row.length && row.every((v, c) => sameCell(a[r][c], v)));
+}
+
+/**
+ * Reads a workbook made by toWorkbook (sheet name → rows, from readXlsx). Replaces everything (ADR-26):
+ * invoices and counter from the hidden "_data" sheet, refused if the visible invoice rows were edited;
+ * customers, products and my details from their sheets, checked like the forms (bad customer/product rows
+ * are skipped and reported, bad seller details refuse the file).
+ */
+export function fromWorkbook(
+  sheets: Map<string, string[][]>,
+  newId: () => string,
+): { data: Data; exportedAt: string; skipped: Skipped[] } | { error: WorkbookError } {
+  const raw = sheets.get(SHEET.data);
+  if (!raw) return { error: "notBackup" };
+  let obj: unknown;
+  try {
+    obj = JSON.parse(raw.slice(1).map((r) => r[0] ?? "").join(""));
+  } catch {
+    return { error: "notBackup" };
+  }
+  if (!isObj(obj) || obj.app !== BACKUP_APP) return { error: "notBackup" };
+  // Same checks as a JSON backup, on the invoices and counter only.
+  const inner = parseBackup(JSON.stringify({ ...obj, data: { seller: null, customers: [], products: [], invoices: obj.invoices, counter: obj.counter } }));
+  if ("error" in inner) return inner;
+  const { invoices, counter } = inner.data;
+
+  const { inv, lines } = invoiceSheets(invoices);
+  if (!sameSheet(sheets.get(SHEET.invoices), inv) || !sameSheet(sheets.get(SHEET.lines), lines)) return { error: "invoicesEdited" };
+
+  const skipped: Skipped[] = [];
+  const read = (sheet: "customers" | "products", required: readonly string[], make: (get: (k: string) => string) => { key: string; item: unknown; error: ImportError | "" }) => {
+    const rows = sheets.get(SHEET[sheet]);
+    const col = columns(rows?.[0], required);
+    if (!rows || !col) return null;
+    const seen = new Set<string>();
+    const items: unknown[] = [];
+    rows.slice(1).forEach((r, i) => {
+      if (!r.some((v) => v.trim())) return; // blank row
+      const get = (k: string) => (col.has(k) ? (r[col.get(k)!] ?? "").trim() : "");
+      const { key, item, error } = make(get);
+      const err: ImportError | "" = error || (seen.has(key) ? "duplicate" : "");
+      if (err) return void skipped.push({ sheet, row: i + 2, error: err });
+      seen.add(key);
+      items.push(item);
+    });
+    return items;
+  };
+  const added = (get: (k: string) => string) => (isIso(get("added")) ? { createdAt: get("added") } : {});
+  const customers = read("customers", ["name", "code"], (get) => {
+    const { p, error } = partyFrom(get);
+    return { key: p.code, item: { id: newId(), ...p, ...added(get) }, error };
+  }) as Party[] | null;
+  const products = read("products", ["name", "price"], (get) => {
+    const p = { name: get("name"), unit: get("unit") || "ც", price: get("price").replace(/\s/g, "") };
+    const error: ImportError | "" = validateName(p.name) || (priceToTetri(p.price) === null ? "priceInvalid" : "");
+    return { key: p.name, item: { id: newId(), ...p, ...added(get) }, error };
+  }) as Product[] | null;
+  if (!customers || !products) return { error: "broken" };
+
+  const me = new Map((sheets.get(SHEET.me) ?? []).slice(1).map((r) => [(r[0] ?? "").trim().toLowerCase(), (r[1] ?? "").trim()]));
+  let seller: Party | null = null;
+  if (me.get("name") || me.get("code")) {
+    const { p, error } = partyFrom((k) => me.get(k) ?? "");
+    if (error) return { error: "sellerInvalid" };
+    seller = { id: isStr(obj.sellerId) ? obj.sellerId : newId(), ...p };
+  }
+  return { data: { seller, customers, products, invoices, counter }, exportedAt: inner.exportedAt, skipped };
 }
 
 /** Days since the last backup (null = never). Dates are YYYY-MM-DD. */

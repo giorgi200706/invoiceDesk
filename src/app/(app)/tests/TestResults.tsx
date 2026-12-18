@@ -51,6 +51,8 @@ import { diffToMarkup } from "@/lib/textDiff";
 import { DIFF_CASES } from "@/lib/textDiff.cases";
 import { parseCsv } from "@/lib/csv";
 import { BACKUP_CASES, BACKUP_CHECKS, CSV_PARSE_CASES } from "@/lib/backup.cases";
+import { XLSX_CASES, XLSX_CHECKS } from "@/lib/xlsx.cases";
+import { useEffect, useState } from "react";
 import { INVALID_CASES, VALID_CASES } from "@/lib/numberToGeorgianWords.cases";
 
 type Result = { input: string; expected: string; actual: string; pass: boolean };
@@ -97,7 +99,24 @@ function runSuite<T>(
 const searchIdx = buildIndex([...ROWS], rowFields);
 
 // Runs in the browser, against the same code users get.
+/** The Excel checks are async (zip streams), so they fill in after the first render. */
+function useXlsxResults(): Result[] {
+  const [results, setResults] = useState<Result[]>(() =>
+    XLSX_CASES.map(([name, expected]) => ({ input: name, expected, actual: "…", pass: false })),
+  );
+  useEffect(() => {
+    Promise.all(
+      XLSX_CASES.map(async ([name, expected]) => {
+        const actual = await XLSX_CHECKS[name]().catch((e: Error) => `შეცდომა: ${e.message}`);
+        return { input: name, expected, actual, pass: actual === expected };
+      }),
+    ).then(setResults);
+  }, []);
+  return results;
+}
+
 export function TestResults() {
+  const xlsxResults = useXlsxResults();
   const suites: Suite[] = [
     {
       title: "თანხა სიტყვებით (ლარი და თეთრი)",
@@ -260,6 +279,7 @@ export function TestResults() {
         ...runSuite((name: string) => BACKUP_CHECKS[name](), BACKUP_CASES, []),
       ],
     },
+    { title: "Excel ფაილი (.xlsx): ჩაწერა და წაკითხვა", results: xlsxResults },
     {
       title: "რიცხვი სიტყვებით (1–1000)",
       results: runSuite(numberToGeorgianWords, VALID_CASES, INVALID_CASES),

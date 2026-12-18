@@ -26,7 +26,7 @@ Nino, a freelancer, 10–30 invoices a month. ✅ done · ⏳ later.
 - Find: search, filters, status filter ✅; a customer's own page ⏳.
 
 ## User stories (backup)
-Data lives only in the browser, so: back up everything in one click ✅; move to a new device by restoring the file ✅; undo a wrong restore (current data downloaded first) ✅; a broken file changes nothing ✅; invoice list to Excel for the accountant ✅; bring clients / price list from Excel ✅; reminder when there is no recent backup ✅; sync between devices ⏳ (needs a backend).
+Data lives only in the browser, so: save your work to one Excel file and continue later from it, on any device ✅; edit customers/products/my details in Excel ✅; invoices stay locked ✅; back up everything in one click ✅; move to a new device by restoring the file ✅; undo a wrong restore (current data downloaded first) ✅; a broken file changes nothing ✅; invoice list to Excel for the accountant ✅; bring clients / price list from Excel (in the saved file) ✅; reminder when there is no recent backup ✅; sync between devices ⏳ (needs a backend).
 
 ## Brand and look
 - Name: Invoice Desk (Latin letters in every language). Tagline: "Invoices in a minute".
