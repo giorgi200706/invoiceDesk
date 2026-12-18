@@ -95,6 +95,7 @@ export const en: typeof ka = {
     },
     me: { heading: "My details (seller)" },
     backup: {
+      menu: "Save / Open",
       heading: "Save and continue",
       note: "Your work is stored only in this browser. Before you finish, save it to an Excel file. Next time, in any browser or on any device, open that file and continue where you left off. Customers, products and my details can be edited in Excel; invoices can't.",
       last: "Last saved: {when}",

@@ -6,7 +6,7 @@ import { fmt } from "@/i18n";
 import { formatDisplayDate } from "@/lib/calendar";
 import { daysSince, needsBackup, parseBackup, toWorkbook, fromWorkbook, type Skipped, type WorkbookError } from "@/lib/backup";
 import { toCsv } from "@/lib/csv";
-import { type Data, markBackedUp, newId, openDemo, replaceAll, todayIso, useLastBackup } from "./store";
+import { type Data, markBackedUp, newId, openDemo, replaceAll, todayIso, useData, useLastBackup } from "./store";
 
 const btn = "rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40";
 const btn2 = "rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-800";
@@ -129,13 +129,13 @@ export function OpenSaved({ data, primary }: { data: Data; primary?: boolean }) 
   );
 }
 
-export function BackupCard({ data }: { data: Data }) {
+export function BackupCard({ data, bare }: { data: Data; bare?: boolean }) {
   const { t } = useT();
   const b = t.app.backup;
   const when = useWhen();
   const last = useLastBackup();
   return (
-    <section className="flex flex-col gap-3 border-t border-gray-200 pt-6 dark:border-gray-800">
+    <section className={`flex flex-col gap-3 ${bare ? "" : "border-t border-gray-200 pt-6 dark:border-gray-800"}`}>
       <h2 className="text-lg font-semibold">{b.heading}</h2>
       <p className="text-sm opacity-80">{b.note}</p>
       <p className="text-sm">{fmt(b.last, { when: when(last) })}</p>
@@ -163,5 +163,36 @@ export function Welcome({ data }: { data: Data }) {
       <button className={btn2} onClick={() => { sessionStorage.setItem(KEY, "1"); setDismissed(true); }}>{b.startFresh}</button>
       <button className="text-sm text-blue-600 hover:underline dark:text-blue-300" onClick={openDemo}>{b.tryDemo}</button>
     </section>
+  );
+}
+
+/** Header button on every app page: opens a panel with Save / Open (the backup card). Amber dot when a save is due. */
+export function SaveMenu() {
+  const { t } = useT();
+  const data = useData();
+  const last = useLastBackup();
+  if (!data) return null;
+  const due = new URLSearchParams(location.search).get("demo") !== "1" && needsBackup(data.invoices.length, last, todayIso());
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget="save-menu"
+        className="relative inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:hover:bg-slate-800 print:hidden"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 4h12l4 4v12H4z" /><path d="M8 4v5h7V4M8 20v-6h8v6" />
+        </svg>
+        <span className="sr-only sm:not-sr-only">{t.app.backup.menu}</span>
+        {due && <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-950" />}
+      </button>
+      <div
+        id="save-menu"
+        popover="auto"
+        className="inset-auto right-2 top-16 m-0 w-[min(24rem,calc(100vw-1rem))] rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      >
+        <BackupCard data={data} bare />
+      </div>
+    </>
   );
 }
