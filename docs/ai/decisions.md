@@ -24,7 +24,7 @@ For checking external `{number, georgian}` JSON files on `/tests`. Denominator b
 Serverless and private per user; one JSON key `invoice-generator:v1`. Downside: one browser only; backup/backend later.
 
 ## ADR-8: Invoice number = `YYYYMMDD-N`, N a global running counter (2026-12-11)
-Unique, never reset or reused (deleting doesn't free a number); date part = invoice date.
+Unique, never reset or reused (deleting doesn't free a number); date part = invoice date. Restoring an older backup keeps the higher counter (2026-12-20, from QA: a restore used to rewind it and repeat numbers already sent).
 
 ## ADR-9: PDF via the browser's print dialog (2026-12-11)
 No PDF library: "Save as PDF" gives a vector PDF with correct Georgian text. Page title = invoice number, so the file gets that name.
@@ -88,7 +88,7 @@ Numbers are never reused or lost. A saved invoice is a draft: it can be edited (
 
 ## ADR-24: Correct, print as draft, paid/unpaid, form kept while typing (2026-12-15)
 From the invoice user stories (product.md):
-- "Correct" on an issued invoice = cancel it (reason "შესწორებულია, ცვლის ახალი ინვოისი") + a new draft with the same content (lines, prices, exact total), dated today, linked both ways by `corrects`.
+- "Correct" on an issued invoice = cancel it (reason "შესწორებულია, ცვლის ახალი ინვოისი") + a new draft with the same content (lines, prices, exact total), dated today, linked both ways by `corrects`. Both happen in one saved update (2026-12-20, from QA: the draft used to live only in the open tab, so closing it lost the replacement after the cancel).
 - Print/PDF on a draft asks: "Issue and print" or "Print as draft". A draft prints with a big grey "მონახაზი" watermark, so it can't pass for a real invoice.
 - Issued invoices are unpaid until "Mark as paid" (with a date, never before the invoice date; can be undone). The dashboard shows "Waiting for payment" and the number of drafts. Invoices saved before this count as unpaid. The demo marks invoices paid 3–16 days after their date.
 - The new-invoice form lives in sessionStorage until saved, so leaving the page loses nothing; "Start over" clears it. "+ New product" adds a product from inside the form and refuses a name already in the list.
@@ -122,3 +122,13 @@ Portfolio/product polish: the seller's logo replaces the Invoice Desk mark at th
 
 ## ADR-31: `/words` stays Georgian for search engines; tools follow the UI language (2026-12-20)
 `/words` is the Georgian search entry (ADR-16). Its heading, intro, examples and FAQ (with FAQ JSON-LD) stay server-rendered in Georgian to match its Georgian title and description; translating them would serve English in the indexed HTML (client components render in the default language). The converter's controls and links follow the UI language. `/tests` (noindex) is fully translated except test data.
+
+## ADR-32: QA pass before publishing; robustness rules (2026-12-20)
+User wants the project "ideal and done" before writing a public post. Five parallel QA agents (correctness, security, UX/a11y/i18n, performance/SEO/PWA/print, code review) tested the production build; every finding was reproduced before fixing. Rules that came out of it:
+- A save that fails (storage full or blocked) is never silent: an alert says the change wasn't saved and points to the Excel save. Unreadable stored data is kept aside, never overwritten.
+- Limits: totals and lines ≤ 999 999 999,99 (the amount-in-words range), no line worth 0,00, input lengths sized to the A4 sheet (`MAX_LEN`).
+- Files from outside are untrusted: the .xlsx reader caps sizes and rows and scans linearly; any failure ends in the "damaged file" message.
+- Meta CSP (production) and least-privilege CI (only the deploy job gets the Pages token; PRs are checked, not deployed).
+- Accessibility target: 0 axe violations (WCAG 2.1 AA) outside the printed sheet, keyboard focus never lost to the page.
+Open, user's call: a custom domain (today the app shares the github.io origin, so other sites of the same account could read its localStorage); the dashboard's revenue tree puts a week in the month of its Monday, so the first days of a month/year can land in the previous one.
+
