@@ -6,9 +6,12 @@ import { Intro } from "../brand/Intro";
 import { LanguageProvider } from "@/i18n/LanguageProvider";
 import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 import { GeorgianModeProvider, GeorgianToggle } from "../GeorgianMode";
+import { DataNotices } from "../shell/DataNotices";
 import { CommandPalette } from "../shell/CommandPalette";
 import { ShellFrame, Toolbar } from "../shell/Toolbar";
 import { ThemeScript } from "../theme/ThemeScript";
+import { Csp } from "../Csp";
+import { SkipLink } from "../shell/SkipLink";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { InstallButton } from "../pwa/InstallButton";
 import { SaveMenu } from "../Backup";
@@ -20,9 +23,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL + "/"),
   applicationName: SITE_NAME,
   ...pageMetadata({
-    title: `${SITE_NAME} — აპლიკაცია`,
-    description: "ინვოისის გენერატორი: შექმენით ინვოისი ერთ წუთში, დაბეჭდეთ ან შეინახეთ PDF-ად. თანხა სიტყვებით, უფასოდ.",
+    // The page sets a per-tab title in the UI language on the client (InvoiceApp); this is the static fallback.
+    title: `${SITE_NAME} — App`,
+    description: "Invoice generator: create an invoice in a minute, then print it or save it as a PDF. Amount in words (Georgian), free.",
     path: "/app/",
+    locale: "en",
   }),
 };
 
@@ -42,11 +47,13 @@ export default function AppRootLayout({ children }: { children: React.ReactNode 
       className={`${fontVars} h-full antialiased`}
     >
       <head>
+        <Csp />
         <ThemeScript />
       </head>
       <body className="min-h-full flex flex-col">
         <LanguageProvider>
         <GeorgianModeProvider>
+          <SkipLink />
           <Intro />
           <Header
             actions={
@@ -65,7 +72,10 @@ export default function AppRootLayout({ children }: { children: React.ReactNode 
           />
           <Toolbar />
           <CommandPalette />
-          <ShellFrame>{children}</ShellFrame>
+          <ShellFrame>
+            <DataNotices />
+            {children}
+          </ShellFrame>
           <PwaRegister />
         </GeorgianModeProvider>
         </LanguageProvider>

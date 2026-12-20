@@ -1,5 +1,6 @@
 import type { Data, Invoice } from "../app/store";
 import { invoiceNumber } from "./invoice";
+import { withoutLogo } from "./logo";
 
 /**
  * Invoice life cycle (ADR-23). A new invoice is a draft: it can be edited or deleted.
@@ -82,4 +83,19 @@ export function cancel(d: Data, number: string, reason: string, today: string): 
   if (!why) throw new RangeError("A cancel needs a reason");
   const cancelledOn = today > inv.date ? today : inv.date;
   return { ...d, invoices: d.invoices.map((i) => (i.number === number ? { ...i, cancelledOn, cancelReason: why } : i)) };
+}
+
+/**
+ * "Correct" (ADR-24) in one step, so nothing is lost if the tab closes: cancels the issued invoice
+ * and saves a draft with the same content, dated today, with a new number and `corrects` set.
+ */
+export function correct(d: Data, number: string, reason: string, today: string): { data: Data; draft: Invoice } {
+  const old = find(d, number);
+  const cancelled = cancel(d, number, reason, today);
+  const counter = d.counter + 1;
+  const draft: Invoice = {
+    ...old, paidOn: undefined, date: today, number: invoiceNumber(today, counter), status: "draft", corrects: number,
+    seller: d.seller ? withoutLogo(d.seller) : old.seller,
+  };
+  return { data: { ...cancelled, counter, invoices: [draft, ...cancelled.invoices] }, draft };
 }

@@ -60,6 +60,8 @@ export function Logo({ size = 32, tagline, className = "", markOnly = false }: L
           >
             Invoice Desk
           </span>
+          {/* a real space between the two lines: the link's name then reads "Invoice Desk <tagline>" */}
+          {tagline && " "}
           {tagline && (
             <span className="mt-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
               {tagline}

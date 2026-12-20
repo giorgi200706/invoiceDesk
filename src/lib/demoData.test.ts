@@ -6,9 +6,10 @@ describe("generateDemoData", () => {
   it.each(DEMO_CASES)("%s", (name, expected) => {
     expect(DEMO_CHECKS[name]()).toBe(expected);
   });
-  it("prints a size summary", () => {
+  it("has a realistic size", () => {
     const d = generateDemoData(DEMO_TODAY);
-    expect(d.invoices.length).toBeGreaterThan(0);
-    console.log(`demo: ${d.customers.length} clients, ${d.products.length} products, ${d.invoices.length} invoices`);
+    expect(d.customers.length).toBeGreaterThanOrEqual(20);
+    expect(d.products.length).toBeGreaterThanOrEqual(50);
+    expect(d.invoices.length).toBeGreaterThanOrEqual(200);
   });
 });

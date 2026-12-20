@@ -3,11 +3,12 @@
  * - Pages (HTML): network first, cached copy when offline (fallback: the app page).
  * - Hashed build files (/_next/static/*): cache first, they never change.
  * - Other files on this site: cached copy at once, refreshed in the background.
- * Bump VERSION to drop every old cache. */
-const VERSION = "v1";
+ * The version comes from the build: PwaRegister loads "sw.js?v=<build id>", so a new build means a new
+ * cache and activate deletes the old ones (hashed files no longer pile up). */
+const VERSION = new URL(self.location.href).searchParams.get("v") || "0";
 const CACHE = "invoice-desk-" + VERSION;
 const SCOPE = new URL(self.registration.scope).pathname; // "/invoiceDesk/" or "/"
-const CORE = [SCOPE, SCOPE + "app/", SCOPE + "words/", SCOPE + "en/", SCOPE + "ru/", SCOPE + "manifest.webmanifest", SCOPE + "icon.svg"];
+const CORE = [SCOPE, SCOPE + "app/", SCOPE + "words/", SCOPE + "ka/", SCOPE + "ru/", SCOPE + "manifest.webmanifest", SCOPE + "icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

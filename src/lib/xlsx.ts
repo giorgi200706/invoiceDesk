@@ -6,6 +6,8 @@
  * shortcut: no Zip64 (files over 4 GB / 65 535 parts), far beyond any invoice workbook.
  */
 
+import { xmlText } from "./xmlText";
+
 export type Cell = string | number;
 /** textCols: 0-based columns formatted as text, so Excel keeps "01001012345" as typed. */
 export type Sheet = { name: string; rows: Cell[][]; hidden?: boolean; textCols?: number[] };
@@ -23,8 +25,28 @@ function crc32(b: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-async function pipe(data: Uint8Array, s: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  return new Uint8Array(await new Response(new Blob([data as BlobPart]).stream().pipeThrough(s)).arrayBuffer());
+/** Most bytes we inflate (per part and in total): an invoice workbook is far smaller; more is a zip bomb. */
+const MAX_INFLATED = 50_000_000;
+
+/** Runs data through a (de)compression stream; throws once more than `max` bytes come out. */
+async function pipe(data: Uint8Array, s: CompressionStream | DecompressionStream, max = Infinity): Promise<Uint8Array> {
+  const reader = new Blob([data as BlobPart]).stream().pipeThrough(s).getReader();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) {
+      void reader.cancel();
+      throw new RangeError("too big");
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const c of chunks) out.set(c, (at += c.length) - c.length);
+  return out;
 }
 
 /** Zips text files (exported for tests that build Excel-style workbooks by hand). */
@@ -95,6 +117,7 @@ async function unzip(b: Uint8Array): Promise<Map<string, string> | null> {
   let p = v.getUint32(end + 16, true);
   const dec = new TextDecoder();
   const files = new Map<string, string>();
+  let budget = MAX_INFLATED;
   for (let n = 0; n < count; n++) {
     if (p + 46 > b.length || v.getUint32(p, true) !== 0x02014b50) return null;
     const method = v.getUint16(p + 10, true);
@@ -108,7 +131,9 @@ async function unzip(b: Uint8Array): Promise<Map<string, string> | null> {
     const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
     const data = b.subarray(start, start + size);
     if (method !== 0 && method !== 8) continue; // a part we don't need (images etc. in odd formats)
-    files.set(name, dec.decode(method === 8 ? await pipe(data, new DecompressionStream("deflate-raw")) : data));
+    const bytes = method === 8 ? await pipe(data, new DecompressionStream("deflate-raw"), budget) : data;
+    if ((budget -= bytes.length) < 0) throw new RangeError("too big");
+    files.set(name, dec.decode(bytes));
   }
   return files;
 }
@@ -116,20 +141,25 @@ async function unzip(b: Uint8Array): Promise<Map<string, string> | null> {
 // ---------- xml ----------
 
 const esc = (s: string) =>
-  s
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "") // not allowed in XML
+  xmlText(s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const unesc = (s: string) =>
   s.replace(/&(lt|gt|amp|quot|apos|#x[0-9a-f]+|#\d+);/gi, (_, e: string) => {
     const k = e.toLowerCase();
-    if (k[0] === "#") return String.fromCodePoint(k[1] === "x" ? parseInt(k.slice(2), 16) : Number(k.slice(1)));
+    if (k[0] === "#") {
+      const cp = k[1] === "x" ? parseInt(k.slice(2), 16) : Number(k.slice(1));
+      return cp > 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : "\ufffd"; // invalid → replacement char, not a RangeError
+    }
     return { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" }[k] ?? "";
   });
 
 /** 0 → A, 25 → Z, 26 → AA. */
 const colName = (i: number): string => (i >= 26 ? colName(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
-const colIndex = (ref: string) => [...ref.replace(/\d+$/, "")].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+const colIndex = (ref: string) => [...ref.replace(/\d+$/, "")].reduce((n, ch) => Math.min(n * 26 + ch.charCodeAt(0) - 64, 1e9), 0) - 1;
+const MAX_ROWS = 1_048_576; // Excel's own limits
+const MAX_COLS = 16_384;
+const MAX_SLOTS = 5_000_000; // empty cells we pad with in a whole workbook (gaps in row / column numbers)
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
@@ -207,47 +237,98 @@ export async function writeXlsx(sheets: Sheet[]): Promise<Uint8Array> {
 }
 
 const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
+
+/** Linear scan (no backtracking regex) for <tag ...>body</tag> and <tag .../>: yields [attributes, body]. An unclosed element ends the scan. */
+function* elements(xml: string, tag: string): Generator<[string, string]> {
+  const open = "<" + tag;
+  const close = "</" + tag + ">";
+  for (let i = xml.indexOf(open); i >= 0; ) {
+    const next = xml[i + open.length];
+    if (next === undefined || !/[\s>/]/.test(next)) {
+      i = xml.indexOf(open, i + open.length); // <rows…> is not <row>
+      continue;
+    }
+    const gt = xml.indexOf(">", i);
+    if (gt < 0) return;
+    if (xml[gt - 1] === "/") {
+      yield [xml.slice(i + open.length, gt - 1), ""];
+      i = xml.indexOf(open, gt);
+      continue;
+    }
+    const end = xml.indexOf(close, gt);
+    if (end < 0) return;
+    yield [xml.slice(i + open.length, gt), xml.slice(gt + 1, end)];
+    i = xml.indexOf(open, end);
+  }
+}
+
+/** The text of a fragment with every <tag>…</tag> removed (linear). */
+function without(s: string, tag: string): string {
+  let out = "";
+  let i = 0;
+  for (;;) {
+    const a = s.indexOf("<" + tag, i);
+    const b = a < 0 ? -1 : s.indexOf("</" + tag + ">", a);
+    if (b < 0) return out + s.slice(i);
+    out += s.slice(i, a);
+    i = b + tag.length + 3;
+  }
+}
+
 /** Text of every <t> in a fragment (rich-text runs joined), phonetic hints dropped. */
 const texts = (frag: string) =>
-  [...frag.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>|<t\b[^>]*\/>/g)].map((m) => unesc(m[1] ?? "")).join("");
+  [...elements(without(frag, "rPh"), "t")].map(([, body]) => unesc(body)).join("");
 
-/** Sheet name → rows of cell texts (numbers as Excel stored them, e.g. "1.5"). null if not a workbook. */
+/** Sheet name → rows of cell texts (numbers as Excel stored them, e.g. "1.5"). null if not a workbook or the file is damaged or absurd. */
 export async function readXlsx(bytes: Uint8Array): Promise<Map<string, string[][]> | null> {
-  const files = await unzip(bytes).catch(() => null);
+  try {
+    return await read(bytes);
+  } catch {
+    return null; // zip bomb, rows/columns beyond Excel's limits, corrupt stream: all "damaged file"
+  }
+}
+
+async function read(bytes: Uint8Array): Promise<Map<string, string[][]> | null> {
+  const files = await unzip(bytes);
   const wb = files?.get("xl/workbook.xml");
   const rels = files?.get("xl/_rels/workbook.xml.rels");
   if (!files || !wb || !rels) return null;
-  const target = new Map([...rels.matchAll(/<Relationship\b[^>]*>/g)].map((m) => [attr(m[0], "Id"), attr(m[0], "Target") ?? ""]));
-  const shared = [...(files.get("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1]));
+  const target = new Map([...elements(rels, "Relationship")].map(([a]) => [attr(a, "Id"), attr(a, "Target") ?? ""]));
+  const shared = [...elements(files.get("xl/sharedStrings.xml") ?? "", "si")].map(([, body]) => texts(body));
   const out = new Map<string, string[][]>();
-  for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) {
-    const t = target.get(attr(m[0], "r:id"));
+  let slots = MAX_SLOTS;
+  for (const [sheetAttrs] of elements(wb, "sheet")) {
+    const t = target.get(attr(sheetAttrs, "r:id"));
     if (!t) continue;
     const path = t.startsWith("/") ? t.slice(1) : "xl/" + t;
     const xml = files.get(path);
     if (xml === undefined) continue;
     const rows: string[][] = [];
     let nextRow = 0;
-    for (const r of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-      const ri = Number(attr(r[1], "r") ?? nextRow + 1) - 1;
+    for (const [rowAttrs, rowBody] of elements(xml, "row")) {
+      let ri = Number(attr(rowAttrs, "r") ?? nextRow + 1) - 1;
+      if (!Number.isInteger(ri) || ri < 0) ri = nextRow;
+      if (ri >= MAX_ROWS) throw new RangeError("row beyond Excel's limit");
       nextRow = ri + 1;
       const row: string[] = [];
       let nextCol = 0;
-      for (const c of (r[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-        const ref = attr(c[1], "r");
-        const ci = ref ? colIndex(ref) : nextCol;
+      for (const [cellAttrs, body] of elements(rowBody, "c")) {
+        const ref = attr(cellAttrs, "r");
+        const ci = ref && colIndex(ref) >= 0 ? colIndex(ref) : nextCol;
+        if (ci >= MAX_COLS) throw new RangeError("column beyond Excel's limit");
         nextCol = ci + 1;
-        const type = attr(c[1], "t");
-        const body = c[2] ?? "";
-        const v = unesc(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? "");
+        const type = attr(cellAttrs, "t");
+        const v = unesc(elements(body, "v").next().value?.[1] ?? "");
         const val = type === "s" ? (shared[Number(v)] ?? "") : type === "inlineStr" ? texts(body) : v;
+        if ((slots -= Math.max(0, ci - row.length)) < 0) throw new RangeError("too sparse");
         while (row.length < ci) row.push("");
         row[ci] = val;
       }
+      if ((slots -= Math.max(0, ri - rows.length)) < 0) throw new RangeError("too sparse");
       while (rows.length < ri) rows.push([]);
       rows[ri] = row;
     }
-    out.set(unesc(attr(m[0], "name") ?? ""), rows);
+    out.set(unesc(attr(sheetAttrs, "name") ?? ""), rows);
   }
   return out;
 }

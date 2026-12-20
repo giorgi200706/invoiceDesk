@@ -2,6 +2,10 @@
 export const EMAIL_CASES: ReadonlyArray<readonly [string, boolean]> = [
   ["", true], ["a@b.ge", true], ["name.surname@mail.example.com", true],
   ["abc", false], ["a@b", false], ["a@b.c", false], ["a b@c.ge", false], ["@b.ge", false],
+  ["first+tag@sub.example.co.uk", true], ["a-b_c@my-host.ge", true], ["1@2.ge", true], ["a@xn--p1ai.xn--p1ai", true],
+  ["a@b..ge", false], ["a@b.ge;", false], ["a@b.ge,", false], [".@b.ge", false], ["a@b.ge.", false],
+  [".a@b.ge", false], ["a.@b.ge", false], ["a..b@b.ge", false], ["a@@b.ge", false], ["a@b@c.ge", false],
+  ["a@-b.ge", false], ["a@b-.ge", false], ["a@b.g1", false], ["a@.ge", false], ["a,b@c.ge", false],
 ];
 export const IBAN_CASES: ReadonlyArray<readonly [string, boolean]> = [
   ["", true],
@@ -25,3 +29,12 @@ export const PHONE_CASES: ReadonlyArray<readonly [string, boolean]> = [
   ["", true], ["555 12 34 56", true], ["+995555123456", true], ["555-12-34-56", true],
   ["12345", false], ["555abc123", false],
 ];
+/** [value, codes already used by other customers] → valid? */
+export const CODE_FREE_CASES: ReadonlyArray<readonly [readonly [string, readonly string[]], boolean]> = [
+  [["404000000", []], true],
+  [["404000000", ["205000000"]], true],
+  [["404000000", ["205000000", "404000000"]], false],
+  [[" 404000000 ", ["404000000"]], false],
+  [["", ["404000000"]], true], // empty is the "required" error's job
+];
+export const UNIT_CASES: ReadonlyArray<readonly [string, boolean]> = [["ც", true], ["კგ", true], [" სთ ", true], ["", false], ["   ", false]];

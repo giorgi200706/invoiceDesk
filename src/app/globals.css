@@ -45,6 +45,7 @@ body {
   --inv-head-fg: #fff;
   --inv-zebra: #f1f6ff;
   --inv-line: #dbe4f5;
+  --inv-danger: #dc2626; /* cancelled invoice: badge, note, 0,00 */
   box-shadow: 0 1px 3px rgb(15 23 42 / 0.12), 0 8px 28px rgb(15 23 42 / 0.1);
   font-variant-numeric: tabular-nums;
 }
@@ -56,6 +57,13 @@ html[data-invoice-style="plain"] .invoice-sheet {
   --inv-head-fg: #000;
   --inv-zebra: transparent;
   --inv-line: #bbb;
+  --inv-danger: #000;
+  /* Black & white: the blue-grey slate text colors become plain greys */
+  --color-slate-400: #999;
+  --color-slate-500: #666;
+  --color-slate-600: #555;
+  --color-slate-700: #333;
+  --color-slate-900: #000;
 }
 html[data-invoice-style="color"] .invoice-sheet {
   --inv-accent: #1d4ed8;
@@ -64,6 +72,7 @@ html[data-invoice-style="color"] .invoice-sheet {
   --inv-head-fg: #fff;
   --inv-zebra: #f1f6ff;
   --inv-line: #dbe4f5;
+  --inv-danger: #dc2626;
 }
 .inv-thead { background: var(--inv-head); color: var(--inv-head-fg); }
 .invoice-sheet[data-style="plain"] .inv-thead,

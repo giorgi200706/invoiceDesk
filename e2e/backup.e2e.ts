@@ -42,11 +42,11 @@ test("A2 round trip: clear storage, welcome card, open, everything back, counter
   const file = await saveWork(page, info);
 
   await openApp(page, { data: null });
-  await expect(page.getByRole("heading", { name: "Continue where you left off?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to Invoice Desk" })).toBeVisible();
   await openFile(page, file);
   await expect(page.getByRole("group")).toContainText("invoices 66, customers 4, products 2");
   await confirmButton(page).click(); // empty app: no safety copy to download
-  await expect(page.getByRole("heading", { name: "Continue where you left off?" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Welcome to Invoice Desk" })).toHaveCount(0);
 
   const back = (await readData(page))!;
   expect(back.invoices).toEqual(data.invoices);
@@ -157,7 +157,7 @@ test("A2b restore from the welcome card says it worked", async ({ page }, info) 
   await openApp(page, { data: null });
   await openFile(page, file);
   await confirmButton(page).click();
-  await expect(page.getByRole("main").getByRole("status")).toHaveText("Your work is back.");
+  await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Your work is back." })).toHaveText("Your work is back."); // other (empty) status regions may exist
 });
 
 test("A5 restore over data: safety copy first, Cancel changes nothing", async ({ page }, info) => {
@@ -177,7 +177,7 @@ test("A5 restore over data: safety copy first, Cancel changes nothing", async ({
   const safety = await download(page, info, () => confirmButton(page).click(), "safety");
   const kept = inspectXlsx(safety).sheets.Invoices.rows;
   expect(kept).toHaveLength(1 + 2); // the data that was there before, not the file being opened
-  await expect(page.getByRole("main").getByRole("status")).toHaveText("Your work is back.");
+  await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Your work is back." })).toHaveText("Your work is back."); // other (empty) status regions may exist
   expect((await readData(page))!.invoices).toHaveLength(66);
   done();
 });

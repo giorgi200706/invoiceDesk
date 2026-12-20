@@ -13,13 +13,22 @@ export type ValidationError =
   | "codeLengthCompany"
   | "codeLengthPerson"
   | "phone"
-  | "nameRequired";
+  | "nameRequired"
+  | "codeDuplicate"
+  | "unitRequired";
+
+/** Field length limits (maxLength), sized to what the printed A4 sheet shows without cutting text (see InvoiceView). */
+export const MAX_LEN = { name: 120, address: 200, code: 11, phone: 20, email: 100, iban: 34, productName: 80, unit: 6 } as const;
 
 export function validateEmail(v: string): ValidationError {
   const s = v.trim();
   if (!s) return "";
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) ? "" : "email";
+  return EMAIL.test(s) ? "" : "email";
 }
+
+// Local part: dot-separated pieces without spaces, quotes, brackets or ,;:<>. Domain: dot-separated letter/digit/hyphen
+// labels (no leading/trailing hyphen), TLD of 2+ letters (or punycode xn--). Shortcut: no unicode domains, no quoted locals.
+const EMAIL = /^[^\s@.,;:<>()[\]\\"]+(?:\.[^\s@.,;:<>()[\]\\"]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$/i;
 
 /** Georgian IBAN: GE + 2 check digits + 2-letter bank code + 16 digits, mod-97 checksum. */
 export function validateIban(v: string): ValidationError {
@@ -51,4 +60,15 @@ export function validatePhone(v: string): ValidationError {
 
 export function validateName(v: string): ValidationError {
   return v.trim() ? "" : "nameRequired";
+}
+
+/** A customer's ID code identifies it (Excel restore keys on it): refuse a code another customer already has. */
+export function validateCodeFree(v: string, takenCodes: readonly string[]): ValidationError {
+  const s = v.trim();
+  return s && takenCodes.includes(s) ? "codeDuplicate" : "";
+}
+
+/** Product unit: required (a blank unit prints as "—" and comes back as "ც" from Excel). */
+export function validateUnit(v: string): ValidationError {
+  return v.trim() ? "" : "unitRequired";
 }

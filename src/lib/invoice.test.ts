@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, vatTetri } from "./invoice";
+import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineIssue, lineTotalTetri, overLimit, parseDiscountPct, vatTetri } from "./invoice";
 import {
   DISCOUNT_CASES,
   DISCOUNT_FROM_TOTAL_CASES,
@@ -11,6 +11,8 @@ import {
   INVALID_INVOICE_NUMBER_CASES,
   INVALID_LINE_CASES,
   INVOICE_NUMBER_CASES,
+  LINE_ISSUE_CASES,
+  OVER_LIMIT_CASES,
   LINE_TOTAL_CASES,
 } from "./invoice.cases";
 
@@ -20,6 +22,18 @@ describe("lineTotalTetri", () => {
   });
   it.each(INVALID_LINE_CASES)("rejects %s × %s", (q, p) => {
     expect(lineTotalTetri(q, p)).toBeNull();
+  });
+});
+
+describe("lineIssue", () => {
+  it.each(LINE_ISSUE_CASES)("%j → %s", ([q, p], expected) => {
+    expect(String(lineIssue(q, p))).toBe(expected);
+  });
+});
+
+describe("overLimit", () => {
+  it.each(OVER_LIMIT_CASES)("%j → %s", (amounts, expected) => {
+    expect(overLimit(...amounts)).toBe(expected);
   });
 });
 

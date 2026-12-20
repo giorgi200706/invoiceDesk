@@ -3,7 +3,7 @@
  * STATS_CASES: [id, expected string]; STATS_ACTUAL[id]() produces the actual string.
  */
 import type { Data, Invoice, Party } from "../app/store";
-import { activity, extremes, firstInvoiceDate, isoWeek, kpis, monthlySeries, newCustomersByMonth, newProductsByMonth, quarterOf, revenueTree, topCustomers, topProducts, weeklySeries, type TreeNode } from "./stats";
+import { activity, allocateTetri, extremes, firstInvoiceDate, isoWeek, kpis, monthlySeries, newCustomersByMonth, newProductsByMonth, quarterOf, revenueTree, topCustomers, topProducts, weeklySeries, type TreeNode } from "./stats";
 
 export const STATS_TODAY = "2027-01-05"; // Tuesday, ISO 2027-W01
 
@@ -29,13 +29,21 @@ export const STATS_DATA: Data = {
   ],
   invoices: [
     inv("N1", "2026-10-05", A, [["Design", "100"]], 10000),
-    inv("N2", "2026-12-14", B, [["Design", "50"], ["Hosting", "20"]], 12000), // Design line = 5000, Hosting = 2000 (qty 1)
+    inv("N2", "2026-12-14", B, [["Design", "100"], ["Hosting", "20"]], 12000), // Design line = 10000, Hosting = 2000 (qty 1)
     inv("N3", "2026-12-30", A, [["Hosting", "30"]], 3000),
     inv("N4", "2027-01-02", C, [["Design", "200"]], 20000),
     inv("N5", "2027-01-04", A, [["Consulting", "10"]], 1000),
   ],
 };
 const I = STATS_DATA.invoices;
+
+// lines 10 + 20 with a 10% discount: total 27,00; a cancelled and a draft invoice must not count
+const D1 = inv("D1", "2027-01-04", A, [["Alpha", "10"], ["Beta", "20"]], 2700);
+const D2 = { ...inv("D2", "2027-01-04", A, [["Alpha", "10"]], 1000), cancelledOn: "2027-01-05" };
+const D3 = { ...inv("D3", "2027-01-04", A, [["Alpha", "10"]], 1000), status: "draft" as const };
+// remainder: 100 tetri over three equal lines = 34 / 33 / 33
+const D4 = inv("D4", "2027-01-04", A, [["X", "1"], ["Y", "1"], ["Z", "1"]], 100);
+const prod = (invs: Invoice[]) => topProducts(invs, 9).map((p) => `${p.name}:${p.totalTetri}`).join(" ");
 
 const treeStr = (nodes: TreeNode[]): string =>
   nodes.map((n) => `${n.key}:${n.totalTetri}/${n.count}${n.children.length ? `(${treeStr(n.children)})` : ""}`).join(" ");
@@ -76,6 +84,11 @@ export const STATS_ACTUAL: Record<string, () => string> = {
   "kpis change % vs a month with revenue (Oct 10000 → Nov 0)": () => String(kpis(STATS_DATA, "2026-11-20").changePct),
   "topCustomers 2": () => topCustomers(I, 2).map((c) => `${c.name}:${c.totalTetri}/${c.count}/${c.share.toFixed(3)}`).join(" "),
   "topProducts 3 (qty × price from lines)": () => topProducts(I, 3).map((p) => `${p.name}:${p.totalTetri}/${p.count}/${p.share.toFixed(3)}`).join(" "),
+  "topProducts: discount split over lines, sum = invoice total": () => prod([D1]),
+  "topProducts: cancelled and draft invoices are not counted": () => prod([D1, D2, D3]),
+  "topProducts: leftover tetri go to the first of equal lines": () => prod([D4]),
+  "topProducts: product sum equals customer sum": () => `${topProducts(I, 9).reduce((a, p) => a + p.totalTetri, 0)}=${topCustomers(I, 9).reduce((a, c) => a + c.totalTetri, 0)}`,
+  "allocateTetri largest remainder, deterministic": () => `${allocateTetri(10, [1, 1, 1])} ${allocateTetri(5, [3, 1])} ${allocateTetri(7, [0, 0])}`,
   "activity newest first, limit 6": () =>
     activity(STATS_DATA, 6).map((e) => `${e.date} ${e.type} ${e.type === "invoice" ? e.number : e.name}`).join(" | "),
 };
@@ -103,6 +116,11 @@ export const STATS_CASES: ReadonlyArray<readonly [string, string]> = [
   ["kpis", "{\"totalTetri\":46000,\"thisMonthTetri\":21000,\"lastMonthTetri\":15000,\"changePct\":40,\"thisYearTetri\":21000,\"invoiceCount\":5,\"averageTetri\":9200,\"customerCount\":4,\"productCount\":4,\"newCustomersThisMonth\":1}"],
   ["kpis change % vs a month with revenue (Oct 10000 → Nov 0)", "-100"],
   ["topCustomers 2", "C:20000/1/0.435 A:14000/3/0.304"],
-  ["topProducts 3 (qty × price from lines)", "Design:35000/3/0.854 Hosting:5000/2/0.122 Consulting:1000/1/0.024"],
+  ["topProducts 3 (qty × price from lines)", "Design:40000/3/0.870 Hosting:5000/2/0.109 Consulting:1000/1/0.022"],
+  ["topProducts: discount split over lines, sum = invoice total", "Beta:1800 Alpha:900"],
+  ["topProducts: cancelled and draft invoices are not counted", "Beta:1800 Alpha:900"],
+  ["topProducts: leftover tetri go to the first of equal lines", "X:34 Y:33 Z:33"],
+  ["topProducts: product sum equals customer sum", "46000=46000"],
+  ["allocateTetri largest remainder, deterministic", "4,3,3 4,1 0,0"],
   ["activity newest first, limit 6", "2027-01-04 invoice N5 | 2027-01-04 product Consulting | 2027-01-02 invoice N4 | 2027-01-02 customer C | 2026-12-30 invoice N3 | 2026-12-14 invoice N2"],
 ];

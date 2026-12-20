@@ -82,7 +82,7 @@ export function FileCheck() {
       <h2 className="text-lg font-semibold">{f.title}</h2>
       <label className="flex w-fit cursor-pointer items-center gap-3 rounded-lg border border-black/15 px-4 py-2 text-sm hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
         <span>{f.upload}</span>
-        <span className="opacity-60">{fileName || f.none}</span>
+        <span className="text-slate-600 dark:text-slate-300">{fileName || f.none}</span>
         <input
           type="file"
           accept=".json,application/json"
@@ -95,7 +95,7 @@ export function FileCheck() {
       </label>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-red-600 px-4 py-3 font-medium text-white">
+        <p role="alert" className="rounded-lg bg-red-700 px-4 py-3 font-medium text-white">
           {error}
         </p>
       )}
@@ -104,19 +104,19 @@ export function FileCheck() {
         <>
           <div role="status" className="grid grid-cols-3 gap-2 text-center font-medium">
             <p className="rounded-lg bg-black/5 px-3 py-3 dark:bg-white/10">{fmt(f.total, { n: rows.length })}</p>
-            <p className="rounded-lg bg-green-600 px-3 py-3 text-white">{fmt(f.right, { n: green })}</p>
-            <p className="rounded-lg bg-red-600 px-3 py-3 text-white">{fmt(f.wrong, { n: red })}</p>
+            <p className="rounded-lg bg-green-700 px-3 py-3 text-white">{fmt(f.right, { n: green })}</p>
+            <p className="rounded-lg bg-red-700 px-3 py-3 text-white">{fmt(f.wrong, { n: red })}</p>
           </div>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <span>{f.diff}</span>
             <span className={EXTRA_CLASS}>{f.extra}</span>
             <span className={MISSING_CLASS}>{f.missing}</span>
           </p>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={f.title}>
             <table className="w-full text-left text-sm">
               <thead className="border-b border-black/15 dark:border-white/20">
                 <tr>
-                  <th className="py-2 pr-3"></th>
+                  <th className="py-2 pr-3"><span className="sr-only">{t.testsPage.colResult}</span></th>
                   <th className="py-2 pr-3">{f.colNumber}</th>
                   <th className="py-2 pr-3">{f.colFile}</th>
                   <th className="py-2 pr-3">{f.colOurs}</th>
@@ -130,7 +130,7 @@ export function FileCheck() {
                     className={`border-b border-black/5 dark:border-white/10 ${r.pass ? "bg-green-500/10" : "bg-red-500/15"}`}
                   >
                     <td
-                      className={`py-2 pr-3 font-bold ${r.pass ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
+                      className={`py-2 pr-3 font-bold ${r.pass ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}
                       aria-label={r.pass ? f.ok : f.notOk}
                     >
                       {r.pass ? "✓" : "✗"}

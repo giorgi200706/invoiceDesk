@@ -142,7 +142,7 @@ export function NumberInput({ value, onChange, decimals = 2, className, onFocus,
               {preview !== null ? `= ${preview}` : ""}
             </div>
             {error && (
-              <div role="alert" className="text-sm text-red-600 dark:text-red-400">
+              <div role="alert" className="text-sm text-red-700 dark:text-red-400">
                 {t.numberPad.invalid}
               </div>
             )}

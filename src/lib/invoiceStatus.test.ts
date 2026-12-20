@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Data, Invoice } from "../app/store";
-import { amountNow, cancel, counterOf, deleteDraft, editDraft, isSale, issue, setPaid, statusOf, waitingTetri } from "./invoiceStatus";
+import { amountNow, cancel, correct, counterOf, deleteDraft, editDraft, isSale, issue, setPaid, statusOf, waitingTetri } from "./invoiceStatus";
 
 const party = { id: "p", kind: "company" as const, name: "A", code: "123456789", address: "", phone: "", email: "", iban: "" };
 const inv = (number: string, extra: Partial<Invoice> = {}): Invoice => ({
@@ -64,5 +64,17 @@ describe("invoice status", () => {
     expect(statusOf(c.invoices[2])).toBe("cancelled");
     expect(waitingTetri(c.invoices)).toBe(0);
     expect(() => setPaid(c, "20261210-1", "2026-12-15")).toThrow(RangeError); // cancelled
+  });
+
+  it("corrects an issued invoice in one step: cancels it and saves a linked draft with a new number", () => {
+    const d0 = { ...data(), invoices: [inv("20261210-1", { paidOn: "2026-12-11", lines: [{ name: "x", unit: "ც", qty: "1", price: "10" }] })], counter: 1 };
+    const { data: d, draft } = correct(d0, "20261210-1", "fix", "2026-12-15");
+    expect(d.invoices.map((i) => i.number)).toEqual(["20261215-2", "20261210-1"]);
+    expect(d.counter).toBe(2);
+    expect(d.invoices[1]).toMatchObject({ cancelledOn: "2026-12-15", cancelReason: "fix" });
+    expect(draft).toMatchObject({ status: "draft", corrects: "20261210-1", date: "2026-12-15", totalTetri: 1000, lines: d0.invoices[0].lines });
+    expect(draft.cancelledOn ?? draft.cancelReason ?? draft.paidOn).toBeUndefined();
+    expect(() => correct(d, "20261210-1", "again", "2026-12-16")).toThrow(RangeError); // already cancelled
+    expect(() => correct(data(), "20261210-3", "x", "2026-12-16")).toThrow(RangeError); // a draft
   });
 });

@@ -6,6 +6,8 @@ import { fmt } from "@/i18n";
 import { formatDisplayDate } from "@/lib/calendar";
 import { daysSince, keepLogo, needsBackup, parseBackup, toWorkbook, fromWorkbook, type Skipped, type WorkbookError } from "@/lib/backup";
 import { toCsv } from "@/lib/csv";
+import { go } from "./shell/nav";
+import { focusHeading } from "./invoice/ui";
 import { type Data, markBackedUp, newId, openDemo, replaceAll, todayIso, useData, useLastBackup } from "./store";
 
 const btn = "rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40";
@@ -50,10 +52,17 @@ export function BackupBanner({ data }: { data: Data }) {
   const [later, setLater] = useState(() => sessionStorage.getItem("kvitari-backup-later") === "1");
   if (later || !needsBackup(data.invoices.length, last, todayIso())) return null;
   return (
-    <div role="note" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 print:hidden">
-      <span className="min-w-0 flex-1 basis-64">{fmt(t.app.backup.reminder, { when: when(last) })}</span>
-      <button className={btn} onClick={() => downloadBackup(data)}>{t.app.backup.save}</button>
-      <button className={btn2} onClick={() => { sessionStorage.setItem("kvitari-backup-later", "1"); setLater(true); }}>{t.app.backup.later}</button>
+    // Phones: one short line and two small buttons, so the page does not start 160 px lower on every screen.
+    <div role="note" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 sm:px-4 sm:py-3 sm:text-sm print:hidden">
+      <span className="min-w-0 flex-1 basis-32 sm:basis-64">
+        <span className="sm:hidden">{fmt(t.app.backup.reminderShort, { when: when(last) })}</span>
+        <span className="hidden sm:inline">{fmt(t.app.backup.reminder, { when: when(last) })}</span>
+      </span>
+      <button className={`${btn} !px-2.5 !py-1 sm:!px-3 sm:!py-1.5`} onClick={() => downloadBackup(data)}>
+        <span className="sm:hidden">{t.app.save}</span>
+        <span className="hidden sm:inline">{t.app.backup.save}</span>
+      </button>
+      <button className={`${btn2} !px-2.5 !py-1 sm:!px-3 sm:!py-1.5`} onClick={() => { sessionStorage.setItem("kvitari-backup-later", "1"); setLater(true); }}>{t.app.backup.later}</button>
     </div>
   );
 }
@@ -63,7 +72,7 @@ type Note = { ok: boolean; text: string };
 
 /** "Open saved file" button + hidden input + result note + confirm step. Shared by the My data card and the welcome card. */
 /** onRestored: the caller may unmount this (welcome card), so it shows the success itself. */
-export function OpenSaved({ data, primary, onRestored }: { data: Data; primary?: boolean; onRestored?: () => void }) {
+export function OpenSaved({ data, onRestored }: { data: Data; onRestored?: () => void }) {
   const { t, lang } = useT();
   const b = t.app.backup;
   const [pending, setPending] = useState<Pending | null>(null);
@@ -76,15 +85,19 @@ export function OpenSaved({ data, primary, onRestored }: { data: Data; primary?:
     setPending(null);
     setNote(null);
     if (!file) return;
-    const bytes = new Uint8Array(await file.arrayBuffer());
     let r: Pending | { error: WorkbookError };
-    if (file.name.toLowerCase().endsWith(".json") || bytes[0] === 0x7b) {
-      const p = parseBackup(new TextDecoder().decode(bytes));
-      r = "error" in p ? p : { ...p, skipped: [] };
-    } else {
-      const sheets = await (await import("@/lib/xlsx")).readXlsx(bytes);
-      r = sheets ? fromWorkbook(sheets, newId) : { error: "notBackup" };
-      if (!("error" in r)) r = { ...r, data: keepLogo(r.data, data) };
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (file.name.toLowerCase().endsWith(".json") || bytes[0] === 0x7b) {
+        const p = parseBackup(new TextDecoder().decode(bytes));
+        r = "error" in p ? p : { ...p, skipped: [] };
+      } else {
+        const sheets = await (await import("@/lib/xlsx")).readXlsx(bytes);
+        r = sheets ? fromWorkbook(sheets, newId) : { error: "notBackup" };
+        if (!("error" in r)) r = { ...r, data: keepLogo(r.data, data) };
+      }
+    } catch {
+      r = { error: "broken" }; // never a silent nothing: any failure ends in "damaged file"
     }
     if ("error" in r) setNote({ ok: false, text: b.errors[r.error] });
     else setPending(r);
@@ -101,9 +114,9 @@ export function OpenSaved({ data, primary, onRestored }: { data: Data; primary?:
   const sheetName = { customers: t.app.titles.customers, products: t.app.titles.products };
   return (
     <>
-      <button className={primary ? btn : btn2} onClick={() => ref.current?.click()}>{b.open}</button>
+      <button className={btn2} onClick={() => ref.current?.click()}>{b.open}</button>
       <input ref={ref} type="file" accept=".xlsx,.json" aria-label={b.open} className="hidden" onChange={pick} />
-      {note && <p role={note.ok ? "status" : "alert"} className={`w-full text-sm ${note.ok ? "text-green-600" : "text-red-600"}`}>{note.text}</p>}
+      {note && <p role={note.ok ? "status" : "alert"} className={`w-full text-sm ${note.ok ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}>{note.text}</p>}
       {pending && (
         <div role="group" className="flex w-full flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
           <span>
@@ -140,7 +153,7 @@ export function BackupCard({ data, bare }: { data: Data; bare?: boolean }) {
   return (
     <section className={`flex flex-col gap-3 ${bare ? "" : "border-t border-gray-200 pt-6 dark:border-gray-800"}`}>
       <h2 className="text-lg font-semibold">{b.heading}</h2>
-      <p className="text-sm opacity-80">{b.note}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">{b.note}</p>
       <p className="text-sm">{fmt(b.last, { when: when(last) })}</p>
       <div className="flex flex-wrap items-center gap-2">
         <button className={btn} onClick={() => downloadBackup(data)}>{b.save}</button>
@@ -150,23 +163,30 @@ export function BackupCard({ data, bare }: { data: Data; bare?: boolean }) {
   );
 }
 
-/** Shown on an empty browser: the user most likely came back with a saved file. "Start fresh" hides it for this tab session. */
+/**
+ * Shown on an empty browser, for a first-time visitor and for someone who comes back with a saved file:
+ * start (my details), open a saved file, or try the demo. The X hides it for this tab session.
+ */
 export function Welcome({ data }: { data: Data }) {
   const { t } = useT();
   const b = t.app.backup;
   const KEY = "kvitari-welcome-dismissed";
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(KEY) === "1");
   const [restored, setRestored] = useState(false);
-  if (restored) return <p role="status" className="text-sm text-green-600 print:hidden">{b.restored}</p>;
+  if (restored) return <p role="status" className="text-sm text-green-700 dark:text-green-400 print:hidden">{b.restored}</p>;
   const empty = !data.seller && !data.customers.length && !data.products.length && !data.invoices.length;
   if (dismissed || !empty) return null;
+  const dismiss = () => { sessionStorage.setItem(KEY, "1"); setDismissed(true); };
   return (
-    <section className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-4 text-blue-900 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-100 print:hidden">
-      <h2 className="w-full text-lg font-semibold">{b.welcomeTitle}</h2>
+    <section aria-labelledby="welcome-title" className="relative flex flex-wrap items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-4 text-blue-900 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-100 print:hidden">
+      <h2 id="welcome-title" className="w-full pr-8 text-lg font-semibold">{b.welcomeTitle}</h2>
       <p className="w-full text-sm">{b.welcomeText}</p>
-      <OpenSaved data={data} primary onRestored={() => setRestored(true)} />
-      <button className={btn2} onClick={() => { sessionStorage.setItem(KEY, "1"); setDismissed(true); }}>{b.startFresh}</button>
-      <button className="text-sm text-blue-600 hover:underline dark:text-blue-300" onClick={openDemo}>{b.tryDemo}</button>
+      <button className={btn} onClick={() => { dismiss(); go("me"); setTimeout(focusHeading, 100); }}>{b.start}</button>
+      <OpenSaved data={data} onRestored={() => setRestored(true)} />
+      <button className="inline-flex min-h-6 items-center px-1 text-sm text-blue-700 hover:underline dark:text-blue-300" onClick={openDemo}>{b.tryDemo}</button>
+      <button type="button" aria-label={t.dataNotice.dismiss} title={t.dataNotice.dismiss} onClick={dismiss} className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded text-lg leading-none hover:bg-blue-100 dark:hover:bg-blue-900/50">
+        <span aria-hidden="true">✕</span>
+      </button>
     </section>
   );
 }

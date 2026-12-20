@@ -7,6 +7,8 @@ export const LINE_TOTAL_CASES: ReadonlyArray<readonly [readonly [string, string]
   [["0,333", "1"], "0,33"],
   [["0,005", "1"], "0,01"],
   [["1000", "1234,56"], "1 234 560,00"],
+  [["1", "999999999,99"], "999 999 999,99"], // the largest line
+  [["0,001", "10"], "0,01"],
 ];
 
 export const INVALID_LINE_CASES: ReadonlyArray<readonly [string, string]> = [
@@ -16,6 +18,26 @@ export const INVALID_LINE_CASES: ReadonlyArray<readonly [string, string]> = [
   ["1", "-5"],
   ["abc", "10"],
   ["1", ""],
+  ["0,001", "0,01"], // rounds to 0,00: a line can't cost nothing
+  ["0,001", "0,04"],
+  ["2", "999999999,99"], // above 999 999 999,99
+  ["999999,999", "999999999,99"], // beyond 2^53 tetri, still refused
+  ["1000000", "1"], // quantity has at most 6 whole digits
+];
+
+/** [[qty, price], what is wrong]: the reason a line is refused (null = fine). */
+export const LINE_ISSUE_CASES: ReadonlyArray<readonly [readonly [string, string], string]> = [
+  [["1", "100"], "null"],
+  [["1", "999999999,99"], "null"],
+  [["abc", "10"], "qty"],
+  [["0", "10"], "qty"],
+  [["1", "0"], "price"],
+  [["1", ""], "price"],
+  [["0,001", "0,01"], "zero"],
+  [["0,001", "4,99"], "zero"], // 0,499 tetri
+  [["0,001", "5"], "null"], // 0,5 tetri → 1
+  [["2", "999999999,99"], "max"],
+  [["999999,999", "999999999,99"], "max"],
 ];
 
 /** [[isoDate, counter], number] */
@@ -109,4 +131,13 @@ export const INVALID_VAT_CASES: ReadonlyArray<readonly [number, boolean]> = [
   [-1, true],
   [10.5, false],
   [NaN, true],
+];
+
+/** [amounts in tetri, over the limit] */
+export const OVER_LIMIT_CASES: ReadonlyArray<readonly [readonly number[], boolean]> = [
+  [[99_999_999_999], false], // 999 999 999,99 ₾
+  [[100_000_000_000], true],
+  [[100, 99_999_999_999], false],
+  [[100, 100_000_000_000], true], // subtotal fine, total with VAT on top is not
+  [[], false],
 ];

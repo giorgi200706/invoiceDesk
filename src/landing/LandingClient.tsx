@@ -80,7 +80,8 @@ const BANNER: Record<DetectLang, { text: string; go: string; close: string; regi
 
 /**
  * Suggests the visitor's language (browser language / time zone). Never redirects (crawlers must see each
- * page as is); rendered after mount as a fixed overlay, so it causes no layout shift.
+ * page as is). A strip at the very top of the page (rendered after mount, only when the languages differ), so it
+ * never covers content; it scrolls away with the page and the header stays sticky below it.
  */
 export function LangBanner({ pageLang, hrefs }: { pageLang: DetectLang; hrefs: Record<DetectLang, string> }) {
   const [target, setTarget] = useState<DetectLang | null>(null);
@@ -100,14 +101,14 @@ export function LangBanner({ pageLang, hrefs }: { pageLang: DetectLang; hrefs: R
       role="region"
       aria-label={c.region}
       lang={target}
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      className="flex items-center justify-center gap-3 border-b border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
     >
-      <span className="flex-1">{c.text}</span>
+      <span className="min-w-0" lang={target}>{c.text}</span>
       <a
         href={hrefs[target]}
         hrefLang={target}
         onClick={() => save(LANG_KEY, target)}
-        className="inline-flex min-h-8 items-center rounded-lg bg-blue-700 px-3 font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        className="inline-flex min-h-8 shrink-0 items-center rounded-lg bg-blue-700 px-3 font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
       >
         {c.go}
       </a>
@@ -118,7 +119,7 @@ export function LangBanner({ pageLang, hrefs }: { pageLang: DetectLang; hrefs: R
           save(DISMISS_KEY, "1");
           setTarget(null);
         }}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-slate-300 dark:hover:bg-slate-800"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-slate-300 dark:hover:bg-slate-800"
       >
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
           <path d="M6 6l12 12M18 6L6 18" />

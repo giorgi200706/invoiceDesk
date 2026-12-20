@@ -4,17 +4,17 @@ import { download, noPageErrors, openApp, readData, sampleData } from "./helpers
 
 // Parts B–F of the QA plan: welcome card, reminder, CSV export, ⌘K, layout widths, /tests page.
 
-const WELCOME = "Continue where you left off?";
+const WELCOME = "Welcome to Invoice Desk";
 const TABS = ["dashboard", "new", "list", "customers", "products", "me"];
 
 test.describe("B welcome card", () => {
-  test("shows on every tab of an empty app; Start fresh hides it for this tab session", async ({ page, context }) => {
+  test("shows on every tab of an empty app; the X hides it for this tab session", async ({ page, context }) => {
     await openApp(page, { data: null });
     for (const tab of TABS) {
       await page.goto(`/app/?lang=en#${tab}`);
       await expect(page.getByRole("heading", { name: WELCOME }), tab).toBeVisible();
     }
-    await page.getByRole("button", { name: "Start fresh" }).click();
+    await page.getByRole("main").getByRole("button", { name: "Dismiss" }).click();
     await expect(page.getByRole("heading", { name: WELCOME })).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("main").getByRole("heading", { name: "Save and continue" })).toBeVisible();
@@ -23,6 +23,14 @@ test.describe("B welcome card", () => {
     const other = await context.newPage(); // a new tab is a new session: the card is back
     await other.goto("/app/?lang=en#me");
     await expect(other.getByRole("heading", { name: WELCOME })).toBeVisible();
+  });
+
+  test("Start: fill in your details opens My details and hides the card", async ({ page }) => {
+    await openApp(page, { data: null, hash: "new" });
+    await page.getByRole("button", { name: "Start: fill in your details" }).click();
+    await expect(page).toHaveURL(/#me$/);
+    await expect(page.getByRole("heading", { name: WELCOME })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "My details" })).toBeFocused();
   });
 
   test("Try the demo opens demo mode, without the card", async ({ page }) => {
@@ -143,16 +151,18 @@ test.describe("F layout and self-tests", () => {
   }
 
   test("/tests page: every suite green, including Excel", async ({ page }) => {
-    await page.goto("/tests");
-    await expect(page.getByText(/Excel ფაილი/)).toBeVisible();
-    await expect(page.locator('[aria-label="failed"]')).toHaveCount(0, { timeout: 20_000 });
-    await expect(page.getByText(/ჩავარდა/)).toHaveCount(0);
+    // Language pinned: without it the page follows the machine's time zone (Tbilisi → ka, CI's UTC → en).
+    await page.goto("/tests?lang=en");
+    await expect(page.getByText(/Excel file \(\.xlsx\)/)).toBeVisible();
+    await expect(page.getByText(/All tests passed/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('[aria-label="failed"]')).toHaveCount(0);
+    await expect(page.getByText(/tests failed/)).toHaveCount(0);
   });
 
   test("file inputs and new buttons have names; keyboard reaches Save", async ({ page }) => {
     await openApp(page, { data: null });
     await expect(page.getByLabel("Open saved file").first()).toBeAttached();
-    for (const name of ["Start fresh", "Try the demo", "Save my work (Excel)"]) {
+    for (const name of ["Start: fill in your details", "Try the demo", "Save my work (Excel)"]) {
       const b = page.getByRole("main").getByRole("button", { name }).first();
       await b.focus();
       await expect(b).toBeFocused();

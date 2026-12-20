@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { formatTetri, priceToTetri } from "@/lib/invoice";
 import { gmailUrl, invoiceEmail, mailtoUrl } from "@/lib/sendInvoice";
@@ -9,14 +9,13 @@ import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
 import { TextInput } from "../GeorgianMode";
 import { printInvoice, type InvoiceStyle } from "../InvoiceView";
-import { cancel, deleteDraft, isDraft, issue, setPaid } from "@/lib/invoiceStatus";
+import { cancel, correct as correctInvoice, deleteDraft, isDraft, issue, setPaid } from "@/lib/invoiceStatus";
 import { formatDisplayDate } from "@/lib/calendar";
 import { DatePicker } from "../DatePicker";
 import { go, openInvoice } from "../shell/nav";
 import { type Invoice, type Party, type Product, todayIso, update } from "../store";
-import { input, btn, btn2 } from "./ui";
+import { input, btn, btn2, tap } from "./ui";
 import { Field } from "./Me";
-import { startCorrection } from "./NewInvoice";
 
 /**
  * Back, Print and PDF. Both Print and PDF open the browser's print dialog, so a click
@@ -30,11 +29,23 @@ export function PrintActions({ inv, customers }: { inv: Invoice; customers: Part
   // A draft first asks: issue it now, or print it as a draft (watermark) just to check (ADR-24).
   const [issueIt, setIssueIt] = useState<boolean | null>(null);
   const draft = isDraft(inv);
+  const printBtn = useRef<HTMLButtonElement>(null);
+  const pdfBtn = useRef<HTMLButtonElement>(null);
+  const openerOf = (k: "print" | "pdf" | null) => (k === "pdf" ? pdfBtn : printBtn);
   const toggle = (k: "print" | "pdf") => {
     setPicking(picking === k ? null : k);
     setIssueIt(null);
   };
+  // Escape or Cancel closes the question and gives focus back to the button that opened it.
+  const dismiss = () => {
+    flushSync(() => { setPicking(null); setIssueIt(null); });
+    openerOf(picking).current?.focus();
+  };
+  const onEscape = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.stopPropagation(); dismiss(); }
+  };
   const run = (style: InvoiceStyle) => {
+    const opener = openerOf(picking);
     const offerSend = picking === "pdf" && (!draft || !!issueIt);
     setPicking(null);
     setIssueIt(null);
@@ -42,31 +53,34 @@ export function PrintActions({ inv, customers }: { inv: Invoice; customers: Part
     // flushSync: the sheet must lose its DRAFT mark before the print dialog takes the picture
     if (draft && issueIt) flushSync(() => update((d) => issue(d, inv.number)));
     printInvoice(style, fmt(t.app.fileName, { n: inv.number }));
+    if (!offerSend) opener.current?.focus(); // the question is gone: keep focus where the user was
   };
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden">
       <button className={btn2} onClick={() => go("list")}>{t.app.back}</button>
-      <button className={btn2} aria-expanded={picking === "print"} onClick={() => toggle("print")}>{t.app.print}</button>
-      <button className={btn} title={t.app.pdfHint} aria-expanded={picking === "pdf"} onClick={() => toggle("pdf")}>{t.app.savePdf}</button>
+      <button ref={printBtn} className={btn2} aria-expanded={picking === "print"} onClick={() => toggle("print")}>{t.app.print}</button>
+      <button ref={pdfBtn} className={btn} title={t.app.pdfHint} aria-expanded={picking === "pdf"} onClick={() => toggle("pdf")}>{t.app.savePdf}</button>
       {!draft && !inv.cancelledOn && (
         <button className={btn2} aria-expanded={sending} onClick={() => { setSending(!sending); setPicking(null); }}>{t.app.send.button}</button>
       )}
       {sending && !picking && !isDraft(inv) && !inv.cancelledOn ? (
         <SendToClient inv={inv} customers={customers} onClose={() => setSending(false)} />
       ) : picking && draft && issueIt === null ? (
-        <div role="group" aria-label={t.app.status.chooseIssue} className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label={t.app.status.chooseIssue} onKeyDown={onEscape} className="flex flex-wrap items-center gap-2">
           <span className="text-sm">{t.app.status.chooseIssue}</span>
           <button className={btn2} autoFocus onClick={() => setIssueIt(true)}>{t.app.status.issuePrint}</button>
           <button className={btn2} onClick={() => setIssueIt(false)}>{t.app.status.printDraft}</button>
+          <button className={btn2} onClick={dismiss}>{t.app.cancel}</button>
         </div>
       ) : picking ? (
-        <div role="group" aria-label={t.app.chooseStyle} className="flex flex-wrap items-center gap-2">
-          <span className="text-sm">{t.app.chooseStyle}</span>
+        <div role="group" aria-label={picking === "pdf" ? t.app.status.chooseStylePdf : t.app.status.chooseStylePrint} onKeyDown={onEscape} className="flex flex-wrap items-center gap-2">
+          <span className="text-sm">{picking === "pdf" ? t.app.status.chooseStylePdf : t.app.status.chooseStylePrint}</span>
           <button className={btn2} autoFocus onClick={() => run("color")}>{t.app.styleColor}</button>
           <button className={btn2} onClick={() => run("plain")}>{t.app.stylePlain}</button>
+          <button className={btn2} onClick={dismiss}>{t.app.cancel}</button>
         </div>
       ) : (
-        <span className="text-xs opacity-60">{t.app.printPlainHint}</span>
+        <span className="text-xs text-slate-600 dark:text-slate-300">{t.app.printPlainHint}</span>
       )}
     </div>
   );
@@ -97,42 +111,74 @@ function SendToClient({ inv, customers, onClose }: { inv: Invoice; customers: Pa
       </div>
       <a className={`${link} bg-blue-600 text-white hover:bg-blue-700 ${bad ? "pointer-events-none opacity-40" : ""}`} aria-disabled={bad} href={bad ? undefined : gmailUrl(mail)} target="_blank" rel="noopener noreferrer" onClick={keep}>{t.app.send.gmail}</a>
       <a className={`${link} border border-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 ${bad ? "pointer-events-none opacity-40" : ""}`} aria-disabled={bad} href={bad ? undefined : mailtoUrl(mail)} onClick={keep}>{t.app.send.other}</a>
-      <button className="text-sm opacity-70 hover:opacity-100 hover:underline" onClick={onClose}>{t.app.cancel}</button>
+      <button className={`${tap} text-sm text-slate-600 dark:text-slate-300`} onClick={onClose}>{t.app.cancel}</button>
     </div>
   );
 }
 
 /** On-screen state of a saved invoice and what can be done with it (ADR-23). Never printed. */
 // Printed on the (Georgian) invoice when "Correct" cancels it.
+const EDIT_NEXT = "invoice-desk:edit-next"; // sessionStorage: the draft "Correct" made, to open in the editor
 const CORRECTED_REASON = "შესწორებულია, ცვლის ახალი ინვოისი";
 
 export function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedBy?: string; onEdit: () => void }) {
   const { t, lang } = useT();
   const [payDate, setPayDate] = useState(todayIso);
   const [cancelling, setCancelling] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const issueBtn = useRef<HTMLButtonElement>(null);
+  const payBtn = useRef<HTMLButtonElement>(null);
+  const cancelBtn = useRef<HTMLButtonElement>(null);
+  const payLabel = useId();
+  const issueLabel = useId();
+  // Focus lands here when the invoice opens (after "Save and view", a click in the list) and after a confirmed step,
+  // whose button disappears; the box reads as the invoice's status.
+  const focusRoot = () => rootRef.current?.focus();
+  useEffect(() => {
+    focusRoot();
+    // "Correct" saved the replacement draft already: open it for editing straight away.
+    if (isDraft(inv) && sessionStorage.getItem(EDIT_NEXT) === inv.number) {
+      sessionStorage.removeItem(EDIT_NEXT);
+      onEdit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when another invoice opens (this component is reused, e.g. after "Correct")
+  }, [inv.number]);
+  // Escape (or Back) closes an open step and returns focus to the button that opened it. Escape inside the date popover only closes that.
+  const closeStep = (opener: "issue" | "pay" | "cancel") => {
+    flushSync(() => { setStep(null); setCancelling(false); });
+    ({ issue: issueBtn, pay: payBtn, cancel: cancelBtn })[opener].current?.focus();
+  };
+  const onEscape = (e: React.KeyboardEvent, opener: "issue" | "pay" | "cancel") => {
+    if (e.key === "Escape" && !(e.target as HTMLElement).closest('[role="dialog"]')) { e.stopPropagation(); closeStep(opener); }
+  };
+  // The step's button is about to disappear: run the change, then move focus to the status box.
+  const confirmStep = (change: () => void) => {
+    flushSync(() => { change(); setStep(null); setCancelling(false); });
+    focusRoot();
+  };
   // Issue and Mark as paid are confirmed on the page, not with confirm(): some browsers auto-accept dialogs.
   const [step, setStep] = useState<"issue" | "pay" | null>(null);
   const stepBox = "flex basis-full flex-wrap items-center gap-2 border-t border-gray-200 pt-2 dark:border-gray-800";
   const [reason, setReason] = useState("");
   const s = t.app.status;
   const box = "flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm print:hidden";
-  const link = (n: string) => <button className="font-medium text-blue-600 hover:underline" onClick={() => openInvoice(n)}>{n}</button>;
+  const link = (n: string) => <button className={`${tap} font-medium text-blue-700 dark:text-blue-400`} onClick={() => openInvoice(n)}>{n}</button>;
   if (isDraft(inv)) {
     return (
-      <div className={`${box} border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40`}>
+      <div ref={rootRef} tabIndex={-1} className={`${box} border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40`}>
         <span className="min-w-0 flex-1 basis-64">{s.draftNote}{inv.corrects && <> · {s.replaces} {link(inv.corrects)}</>}</span>
         <button className={btn2} onClick={onEdit}>{t.app.edit}</button>
-        <button className={btn2} aria-expanded={step === "issue"} onClick={() => setStep("issue")}>{s.issue}</button>
-        <button className="text-sm text-red-600 hover:underline" onClick={() => {
+        <button ref={issueBtn} className={btn2} aria-expanded={step === "issue"} onClick={() => setStep("issue")}>{s.issue}</button>
+        <button className={`${tap} text-sm text-red-700 dark:text-red-400`} onClick={() => {
           if (!confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) return;
           update((d) => deleteDraft(d, inv.number));
           go("list");
         }}>{t.app.delete}</button>
         {step === "issue" && (
-          <div className={stepBox}>
-            <span className="min-w-0 flex-1 basis-56">{fmt(s.issueConfirm, { n: inv.number })}</span>
-            <button className={btn} autoFocus onClick={() => { update((d) => issue(d, inv.number)); setStep(null); }}>{s.issueConfirmButton}</button>
-            <button className={btn2} onClick={() => setStep(null)}>{t.app.back}</button>
+          <div role="group" aria-labelledby={issueLabel} onKeyDown={(e) => onEscape(e, "issue")} className={stepBox}>
+            <span id={issueLabel} className="min-w-0 flex-1 basis-56">{fmt(s.issueConfirm, { n: inv.number })}</span>
+            <button className={btn} autoFocus onClick={() => confirmStep(() => update((d) => issue(d, inv.number)))}>{s.issueConfirmButton}</button>
+            <button className={btn2} onClick={() => closeStep("issue")}>{t.app.back}</button>
           </div>
         )}
       </div>
@@ -140,7 +186,7 @@ export function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedB
   }
   if (inv.cancelledOn) {
     return (
-      <div className={`${box} border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40`}>
+      <div ref={rootRef} tabIndex={-1} className={`${box} border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40`}>
         <span className="min-w-0 flex-1 basis-64">
           {fmt(s.cancelledNote, { date: formatDisplayDate(inv.cancelledOn, lang), was: formatTetri(inv.totalTetri) })}
           {inv.cancelReason && <> {s.reason}: <b>{inv.cancelReason}</b></>}
@@ -149,19 +195,25 @@ export function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedB
       </div>
     );
   }
-  // "Correct" = cancel + a new draft with the same content, to fix (ADR-24).
+  // "Correct" = cancel + a new saved draft with the same content, in one step (ADR-24); the draft opens in the editor.
   const correct = () => {
     if (!confirm(fmt(s.correctConfirm, { n: inv.number }))) return;
-    update((d) => cancel(d, inv.number, CORRECTED_REASON, todayIso()));
-    startCorrection(inv);
+    let draft = null as Invoice | null;
+    const stored = update((d) => {
+      const r = correctInvoice(d, inv.number, CORRECTED_REASON, todayIso());
+      draft = r.draft;
+      return r.data;
+    });
+    if (!draft || !stored) return;
+    sessionStorage.setItem(EDIT_NEXT, (draft as Invoice).number);
+    openInvoice((draft as Invoice).number);
   };
   const doCancel = () => {
     if (!reason.trim()) return;
-    update((d) => cancel(d, inv.number, reason, todayIso()));
-    setCancelling(false);
+    confirmStep(() => update((d) => cancel(d, inv.number, reason, todayIso())));
   };
   return (
-    <div className={`${box} ${inv.paidOn ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40" : "border-gray-200 dark:border-gray-800"}`}>
+    <div ref={rootRef} tabIndex={-1} className={`${box} ${inv.paidOn ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40" : "border-gray-200 dark:border-gray-800"}`}>
       <span className="min-w-0 flex-1 basis-64">
         {inv.paidOn ? fmt(s.paidOn, { date: formatDisplayDate(inv.paidOn, lang) }) : s.issuedNote}
         {inv.corrects && <> · {s.replaces} {link(inv.corrects)}</>}
@@ -169,27 +221,27 @@ export function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedB
       {inv.paidOn ? (
         <button className={btn2} onClick={() => update((d) => setPaid(d, inv.number, null))}>{s.markUnpaid}</button>
       ) : (
-        <button className={btn} aria-expanded={step === "pay"} onClick={() => setStep("pay")}>{s.markPaid}</button>
+        <button ref={payBtn} className={btn} aria-expanded={step === "pay"} onClick={() => setStep("pay")}>{s.markPaid}</button>
       )}
       <button className={btn2} onClick={correct}>{s.correct}</button>
-      {!cancelling && <button className="text-sm text-red-600 hover:underline" onClick={() => setCancelling(true)}>{s.cancel}</button>}
+      <button ref={cancelBtn} className={`${tap} text-sm text-red-700 dark:text-red-400`} aria-expanded={cancelling} onClick={() => setCancelling(true)}>{s.cancel}</button>
       {step === "pay" && !inv.paidOn && (
-        <div className={stepBox}>
-          <span>{fmt(s.payAsk, { n: inv.number, sum: formatTetri(inv.totalTetri) })}</span>
+        <div role="group" aria-labelledby={payLabel} onKeyDown={(e) => onEscape(e, "pay")} className={stepBox}>
+          <span id={payLabel}>{fmt(s.payAsk, { n: inv.number, sum: formatTetri(inv.totalTetri) })}</span>
           <span className="w-44"><DatePicker className={input} value={payDate} min={inv.date} onChange={setPayDate} aria-label={s.paidDate} locale={lang} labels={t.datePicker} /></span>
-          <button className={btn} onClick={() => { update((d) => setPaid(d, inv.number, payDate || todayIso())); setStep(null); }}>{s.payConfirmButton}</button>
-          <button className={btn2} onClick={() => setStep(null)}>{t.app.back}</button>
+          <button className={btn} autoFocus onClick={() => confirmStep(() => update((d) => setPaid(d, inv.number, payDate || todayIso())))}>{s.payConfirmButton}</button>
+          <button className={btn2} onClick={() => closeStep("pay")}>{t.app.back}</button>
         </div>
       )}
       {cancelling && (
-        <div className="flex basis-full flex-wrap items-end gap-2 border-t border-gray-200 pt-2 dark:border-gray-800">
+        <div role="group" aria-label={fmt(s.cancelAsk, { n: inv.number, was: formatTetri(inv.totalTetri) })} onKeyDown={(e) => onEscape(e, "cancel")} className="flex basis-full flex-wrap items-end gap-2 border-t border-gray-200 pt-2 dark:border-gray-800">
           <div className="min-w-0 flex-1 basis-56">
             <Field label={fmt(s.cancelAsk, { n: inv.number, was: formatTetri(inv.totalTetri) })}>
               <TextInput className={input} autoFocus value={reason} placeholder={s.reasonPlaceholder} onChange={(e) => setReason(e.target.value)} onKeyDown={(e) => e.key === "Enter" && doCancel()} />
             </Field>
           </div>
           <button className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40" disabled={!reason.trim()} onClick={doCancel}>{s.cancelConfirmButton}</button>
-          <button className={btn2} onClick={() => setCancelling(false)}>{t.app.back}</button>
+          <button className={btn2} onClick={() => closeStep("cancel")}>{t.app.back}</button>
         </div>
       )}
     </div>
@@ -220,7 +272,7 @@ export function PriceChanges({ inv, products }: { inv: Invoice; products: Produc
           <li key={c.name}>{fmt(t.app.priceChanged.line, { name: c.name, was: formatTetri(c.was), now: formatTetri(c.now) })}</li>
         ))}
       </ul>
-      <p className="mt-1 text-xs opacity-75">{t.app.priceChanged.hint}</p>
+      <p className="mt-1 text-xs">{t.app.priceChanged.hint}</p>
     </div>
   );
 }

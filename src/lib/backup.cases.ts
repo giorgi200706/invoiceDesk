@@ -2,10 +2,11 @@
  * Checks for backup: JSON, Excel workbook mapping, CSV (Vitest + /tests). Each check returns a short string, compared with the expected value.
  */
 import type { Data } from "../app/store";
-import { fromWorkbook, invoicesTable, keepLogo, makeBackup, needsBackup, parseBackup, SHEET, toWorkbook } from "./backup";
+import { fromWorkbook, INVOICE_COLUMNS, invoicesTable, keepLogo, makeBackup, needsBackup, parseBackup, SHEET, toWorkbook } from "./backup";
 import { parseCsv, toCsv } from "./csv";
 import { generateDemoData } from "./demoData";
 import { priceToTetri } from "./invoice";
+import { isSale } from "./invoiceStatus";
 
 const D: Data = generateDemoData("2026-12-11");
 /** A VAT payer (ADR-27): one invoice with VAT on top, one with VAT included. */
@@ -56,12 +57,26 @@ export const CSV_PARSE_CASES: ReadonlyArray<readonly [string, string]> = [
   ['"a, b","say ""hi""","two\nlines"', json([["a, b", 'say "hi"', "two\nlines"]])],
   ["a,b\n\n,\n1,2", json([["a", "b"], ["1", "2"]])],
   ["'=1+1,'+995,+995", json([["=1+1", "'+995", "+995"]])],
+  ["'+1+HYPERLINK(1),'-2+3+cmd,-5", json([["+1+HYPERLINK(1)", "-2+3+cmd", "-5"]])],
 ];
 
 export const BACKUP_CHECKS: Record<string, () => string> = {
   "CSV round trip (Georgian, quotes, ; and formulas)": () => {
     const rows = [["ა,ბ", 'x"y', "a;b", "=SUM(A1)", "-x", "-5", "+995 555", " pad "]];
     return String(json(parseCsv(toCsv(rows))) === json(rows));
+  },
+  "CSV formula guard: +1+HYPERLINK, -2+3+cmd, TAB or LF before =; numbers and phones untouched": () => {
+    const rows = [['+1+HYPERLINK("http://x","y")', "-2+3+cmd|' /C calc'!A0", "\t=1+1", "\n=1", "-5", "+995 555 12 34", "1,50"]];
+    const guarded = rows[0].map((v) => (/^"?'/.test(toCsv([[v]]).slice(1)) ? "1" : "0")).join("");
+    return `${guarded} ${json(parseCsv(toCsv(rows))) === json(rows)}`;
+  },
+  "invoice CSV: counted_total is 0 for cancelled and drafts, like the app; Excel sheet columns unchanged": () => {
+    const inv = D.invoices.map((i, n) => (n === 0 ? { ...i, cancelledOn: "2026-12-11" } : n === 1 ? { ...i, status: "draft" as const } : { ...i, status: undefined, cancelledOn: undefined }));
+    const t = invoicesTable(inv);
+    const cents = t.slice(1).reduce((s, r) => s + Math.round(Number(r[r.length - 1]) * 100), 0);
+    const want = inv.reduce((s, i) => s + (isSale(i) ? i.totalTetri : 0), 0);
+    const sheet = toWorkbook({ ...D, invoices: inv }, "2026-12-11")[0].rows[0];
+    return `${t[0][t[0].length - 1]} ${t[1].at(-1)} ${t[2].at(-1)} ${cents === want} ${sheet.length === INVOICE_COLUMNS.length}`;
   },
   "CSV starts with a BOM for Excel": () => String(toCsv([["a"]]).startsWith("﻿")),
   "backup round trip keeps every record": () => {
@@ -167,6 +182,8 @@ export const BACKUP_CHECKS: Record<string, () => string> = {
 
 export const BACKUP_CASES: ReadonlyArray<readonly [string, string]> = [
   ["CSV round trip (Georgian, quotes, ; and formulas)", "true"],
+  ["CSV formula guard: +1+HYPERLINK, -2+3+cmd, TAB or LF before =; numbers and phones untouched", "1111000 true"],
+  ["invoice CSV: counted_total is 0 for cancelled and drafts, like the app; Excel sheet columns unchanged", "counted_total 0.00 0.00 true true"],
   ["CSV starts with a BOM for Excel", "true"],
   ["backup round trip keeps every record", "true"],
   ["backup round trip keeps VAT", "true"],

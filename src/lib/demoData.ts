@@ -189,7 +189,7 @@ export function generateDemoData(today: string, seed = 42): DemoData {
 
   const seller: Party = {
     id: "demo-seller", kind: "company", name: "შპს „მწვანე კალათა“", code: "405123456",
-    address: "თბილისი, ლილოს ბაზრის ქ. 7", phone: "+995 555 12 34 56", email: "info@mwvanekalata.ge",
+    address: "თბილისი, ლილოს ბაზრის ქ. 7", phone: "+995 555 12 34 56", email: "info@mwvanekalata.example",
     iban: makeIban("TB", "7012345678901234"),
   };
 

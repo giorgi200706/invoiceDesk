@@ -221,7 +221,7 @@ function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: 
         className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
       >
         <div className="flex items-center gap-3 border-b border-slate-200 px-4 dark:border-slate-800">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-slate-400">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-slate-500">
             <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
           </svg>
           <input
@@ -240,17 +240,17 @@ function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: 
             aria-label={labels.placeholder}
             autoComplete="off"
             spellCheck={false}
-            className="h-12 w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100"
+            className="h-12 w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-slate-100 dark:placeholder:text-slate-400"
           />
-          <kbd className="shrink-0 rounded border border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700">{shortcut}</kbd>
+          <kbd className="shrink-0 rounded border border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-600 dark:border-slate-700 dark:text-slate-400">{shortcut}</kbd>
         </div>
         <div ref={listRef} id={uid + "-list"} role="listbox" aria-label={labels.title} className="max-h-[50vh] overflow-y-auto p-2">
           {flat.length === 0 && (
-            <p className="px-3 py-8 text-center text-sm text-slate-500 dark:text-slate-400">{labels.empty}</p>
+            <p className="px-3 py-8 text-center text-sm text-slate-600 dark:text-slate-400">{labels.empty}</p>
           )}
           {sections.map((s) => (
             <div key={s.title} role="group" aria-label={s.title}>
-              <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{s.title}</div>
+              <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{s.title}</div>
               {s.items.map((it) => {
                 const i = ++n;
                 const sel = i === idx;
@@ -271,7 +271,7 @@ function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: 
                   >
                     <span className="truncate">{it.label}</span>
                     {it.hint && (
-                      <kbd className="shrink-0 rounded border border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700 dark:text-slate-400">{it.hint}</kbd>
+                      <kbd className="shrink-0 rounded border border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-600 dark:border-slate-700 dark:text-slate-400">{it.hint}</kbd>
                     )}
                   </div>
                 );
@@ -279,7 +279,7 @@ function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: 
             </div>
           ))}
         </div>
-        <div className="hidden border-t border-slate-200 px-4 py-2 text-[11px] text-slate-400 dark:border-slate-800 sm:block">{labels.hints}</div>
+        <div className="hidden border-t border-slate-200 px-4 py-2 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-400 sm:block">{labels.hints}</div>
       </div>
     </div>
   );

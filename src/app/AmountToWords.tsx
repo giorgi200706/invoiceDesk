@@ -40,11 +40,11 @@ export function AmountToWords() {
         className="min-h-14 rounded-lg bg-black/5 px-4 py-3 text-xl dark:bg-white/10"
       >
         {trimmed === "" ? (
-          <span className="opacity-50">{t.words.resultHere}</span>
+          <span className="text-slate-600 dark:text-slate-300">{t.words.resultHere}</span>
         ) : valid ? (
-          amountToGeorgianWords(trimmed)
+          <span lang="ka">{amountToGeorgianWords(trimmed)}</span>
         ) : (
-          <span className="text-red-600 dark:text-red-400">
+          <span className="text-red-700 dark:text-red-400">
             {fmt(t.words.invalid, { max: MAX_AMOUNT_LARI })}
           </span>
         )}

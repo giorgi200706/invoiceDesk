@@ -9,7 +9,8 @@ export function PwaRegister() {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     const scope = BASE_PATH + "/";
     navigator.serviceWorker
-      .register(BASE_PATH + "/sw.js", { scope })
+      // ?v= = this build: a new build is a new worker URL, and it drops the old caches (sw.js)
+      .register(`${BASE_PATH}/sw.js?v=${process.env.NEXT_PUBLIC_BUILD_ID ?? "0"}`, { scope })
       .then(() => navigator.serviceWorker.ready)
       .then((reg) => {
         // Hand over what this page already loaded, so it also opens offline.

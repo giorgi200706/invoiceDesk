@@ -20,7 +20,7 @@ export function Header({ actions, tagline, homeLabel = "Invoice Desk" }: HeaderP
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <Link
           href="/"
-          aria-label={homeLabel}
+          aria-label={`${homeLabel} ${line}`} // contains the visible text (WCAG 2.5.3)
           className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
         >
           <span className="sm:hidden"><Logo markOnly size={30} /></span>

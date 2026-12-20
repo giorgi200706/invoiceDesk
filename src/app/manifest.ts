@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: BASE_PATH + "/",
     display: "standalone",
     orientation: "any",
-    lang: "ka",
+    lang: "en",
     dir: "ltr",
     categories: ["business", "finance", "productivity"],
     // Long-press the app icon (Android) / right-click (desktop) for these.
@@ -22,7 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "დაფა", short_name: "დაფა", url: BASE_PATH + "/app/#dashboard", icons: [{ src: BASE_PATH + "/icon2.png", sizes: "192x192" }] },
     ],
     background_color: "#ffffff",
-    theme_color: "#2563eb",
+    theme_color: "#ffffff", // same as the page's light theme-color meta
     icons: [
       { src: BASE_PATH + "/icon2.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: BASE_PATH + "/icon3.png", sizes: "512x512", type: "image/png", purpose: "any" },

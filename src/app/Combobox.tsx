@@ -196,7 +196,7 @@ export function Combobox<T>({
             onSelect(null);
             inputRef.current?.focus();
           }}
-          className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-zinc-500 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-700"
+          className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-zinc-600 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-700"
         >
           ×
         </button>
@@ -234,7 +234,7 @@ export function Combobox<T>({
                       <span className="min-w-0 truncate">
                         <Highlight text={parts[0] ?? ""} match={m} active={m.field === 0} hot={isActive} />
                       </span>
-                      <span className={`shrink-0 text-xs ${isActive ? "text-blue-100" : "text-zinc-500 dark:text-zinc-400"}`}>
+                      <span className={`shrink-0 text-xs ${isActive ? "text-white" : "text-zinc-600 dark:text-zinc-400"}`}>
                         {parts.slice(1).map((p, j) =>
                           p ? (
                             <span key={j} className={j > 0 ? "ml-2" : undefined}>
@@ -249,7 +249,7 @@ export function Combobox<T>({
               );
             })}
             {results.length === 0 && (
-              <li role="presentation" className="px-2.5 py-2 text-sm text-zinc-500 dark:text-zinc-400">
+              <li role="presentation" className="px-2.5 py-2 text-sm text-zinc-600 dark:text-zinc-400">
                 {emptyText}
               </li>
             )}

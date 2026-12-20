@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sanitizeAmountInput } from "@/lib/amountToGeorgianWords";
-import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, priceToTetri, tetriToAmountString, VAT_PCT, vatTetri } from "@/lib/invoice";
+import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineIssue, lineTotalTetri, overLimit, parseDiscountPct, priceToTetri, tetriToAmountString, VAT_PCT, vatTetri } from "@/lib/invoice";
 import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
 import { TextArea, TextInput } from "../GeorgianMode";
@@ -40,7 +40,7 @@ function QuickProduct({ products, full, onAdded }: { products: Product[]; full: 
   const ok = name.trim() !== "" && !exists && unit.trim() !== "" && priceToTetri(price) !== null;
   if (!open) {
     return (
-      <button className="self-start text-sm text-blue-600 hover:underline disabled:opacity-40" disabled={full} title={t.app.invoice.newProductHint} onClick={() => setOpen(true)}>
+      <button className="inline-flex min-h-6 items-center self-start text-sm text-blue-700 hover:underline disabled:opacity-40 dark:text-blue-400" disabled={full} title={t.app.invoice.newProductHint} onClick={() => setOpen(true)}>
         {t.app.invoice.newProduct}
       </button>
     );
@@ -74,7 +74,7 @@ type FormState = {
   date: string; buyer: Party; lines: Line[]; note: string;
   discMode: "pct" | "total"; pctText: string; totalText: string;
   vatIncluded: boolean; // VAT payers only (ADR-27): prices include VAT (default) or VAT goes on top
-  corrects?: string; // made by "Correct": the cancelled invoice this one replaces
+  corrects?: string; // the cancelled invoice this one replaces ("Correct" saves its draft itself, see invoiceStatus.correct)
 };
 const formKey = () => "invoice-desk:form" + (new URLSearchParams(location.search).get("demo") === "1" ? ":demo" : "");
 const blankForm = (): FormState => ({
@@ -112,12 +112,6 @@ export function startCopy(inv: Invoice, products: Product[]) {
   go("new");
 }
 
-/** "Correct": the cancelled invoice's lines, prices and total, dated today, ready to fix. */
-export function startCorrection(inv: Invoice) {
-  saveForm({ ...blankForm(), ...sameContent(inv), corrects: inv.number });
-  go("new");
-}
-
 /**
  * New invoice (kept while typing, see FormState), or (`editing`) a draft opened again:
  * then its date, line prices and exact total stay as saved.
@@ -138,6 +132,14 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
   const [vatIncluded, setVatIncluded] = useState(init.vatIncluded);
   const [corrects, setCorrects] = useState(editing ? editing.corrects : init.corrects);
   const [tried, setTried] = useState(false);
+  // A failed save moves focus to the first red field, or to the summary when no field is to blame.
+  const [failed, setFailed] = useState(0);
+  const formRef = useRef<HTMLElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!failed) return;
+    (formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? summaryRef.current)?.focus();
+  }, [failed]);
   useEffect(() => {
     if (!editing) saveForm({ date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects });
   }, [editing, date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects]);
@@ -177,9 +179,22 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
   const vat = vatOn ? vatTetri(net, vatIncluded) : 0;
   const total = vatIncluded ? net : net + vat;
   const productOf = (l: Line) => data.products.find((p) => p.name === l.name) ?? null;
-  const linesOk = lines.every((l, i) => productOf(l) !== null && totals[i] !== null);
-  const ok = partyOk(buyer) && linesOk && !discountError && /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const nextNumber = invoiceNumber(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayIso(), editing ? counterOf(editing.number) : data.counter + 1);
+  // Why the form can't be saved (shown live for amounts, in the summary after a save attempt).
+  const issues = lines.map((l) => lineIssue(l.qty, l.price));
+  const lineMsg = (i: number) =>
+    issues[i] === "zero" ? fmt(t.app.invoice.lineZero, { n: i + 1 }) : issues[i] === "max" ? fmt(t.app.invoice.lineTooBig, { n: i + 1 }) : "";
+  const totalMsg = !issues.includes("max") && overLimit(subtotal, total) ? t.app.invoice.totalTooBig : "";
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const problems = [
+    !partyOk(buyer) && t.app.fixFields,
+    !dateOk && t.app.invoice.dateRequired,
+    lines.some((l, i) => !productOf(l) || issues[i] === "qty" || issues[i] === "price") && t.app.invoice.pickAllLines,
+    ...lines.map((_, i) => lineMsg(i)),
+    discountError,
+    totalMsg,
+  ].filter(Boolean) as string[];
+  const ok = problems.length === 0;
+  const nextNumber = invoiceNumber(dateOk ? date : todayIso(), editing ? counterOf(editing.number) : data.counter + 1);
 
   const setLine = (i: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -191,10 +206,10 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
 
   const save = () => {
     setTried(true);
-    if (!ok) return;
+    if (!ok) return setFailed((n) => n + 1);
     const buyerClean = cleanParty(buyer);
     let saved = null as Invoice | null;
-    update((d) => {
+    const stored = update((d) => {
       const fields = {
         date,
         seller: withoutLogo(d.seller!),
@@ -220,19 +235,19 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
       saved = inv;
       return { ...d, counter, invoices: [inv, ...d.invoices], customers };
     });
-    if (!saved) return;
+    if (!saved || !stored) return; // storage full: stay on the form, nothing was saved
     if (!editing) sessionStorage.removeItem(formKey());
     onSaved(saved);
   };
 
   return (
-    <section className="flex flex-col gap-6">
+    <section ref={formRef} className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-4">
         <Field label={t.app.invoice.date}>
           <DatePicker className={input} value={date} onChange={setDate} aria-label={t.app.invoice.date} locale={lang} labels={t.datePicker} />
         </Field>
         <div className="text-sm">{t.app.invoice.number}: <b>{nextNumber}</b></div>
-        {!editing && touched && <button className="ml-auto text-sm opacity-70 hover:opacity-100 hover:underline" onClick={startOver}>{t.app.invoice.startOver}</button>}
+        {!editing && touched && <button className="ml-auto inline-flex min-h-6 items-center text-sm text-slate-600 dark:text-slate-300 hover:underline" onClick={startOver}>{t.app.invoice.startOver}</button>}
       </div>
       {corrects && (
         <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950/40">
@@ -272,7 +287,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
             <button className={btn2} onClick={() => go("products")}>{t.app.invoice.addProducts}</button>
           </div>
         )}
-        <div className="hidden grid-cols-[1fr_4rem_5rem_6rem_6rem_2rem] gap-2 text-xs opacity-70 sm:grid">
+        <div className="hidden grid-cols-[1fr_4rem_5rem_6rem_6rem_2rem] gap-2 text-xs text-slate-600 dark:text-slate-300 sm:grid">
           <span>{t.app.invoice.colName}</span><span>{t.app.invoice.colUnit}</span><span>{t.app.invoice.colQty}</span><span>{t.app.invoice.colPrice}</span><span className="text-right">{t.app.invoice.colTotal}</span><span />
         </div>
         {lines.map((l, i) => (
@@ -303,12 +318,22 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
               }
             />
             </div>
-            <button aria-label={t.app.delete} className="justify-self-end opacity-50 hover:opacity-100 sm:order-last sm:justify-self-auto" onClick={() => setLines((ls) => ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankLine()])}>✕</button>
             {/* Unit and price come from the product list and can't be typed here */}
             <span className="truncate text-sm text-slate-600 dark:text-slate-300">{l.unit || "—"}</span>
-            <NumberInput className={input} decimals={3} value={l.qty} onChange={(e) => setLine(i, { qty: sanitizeAmountInput(e.target.value) })} />
+            <NumberInput
+              className={`${input} ${lineMsg(i) || (tried && issues[i] === "qty") ? "border-red-500 dark:border-red-500" : ""}`}
+              decimals={3}
+              value={l.qty}
+              onChange={(e) => setLine(i, { qty: sanitizeAmountInput(e.target.value) })}
+              aria-label={fmt(t.app.invoice.qtyAria, { n: i + 1 })}
+              aria-invalid={lineMsg(i) !== "" || (tried && issues[i] === "qty")}
+              aria-describedby={lineMsg(i) ? `line-issue-${i}` : undefined}
+            />
             <span className="truncate text-right text-sm text-slate-600 dark:text-slate-300"><span className="sm:hidden" aria-hidden="true">× </span>{l.price ? formatTetri(priceToTetri(l.price) ?? 0) : "—"}</span>
             <span className="col-span-2 truncate text-right text-sm sm:col-span-1"><span className="sm:hidden" aria-hidden="true">= </span>{totals[i] === null ? "—" : formatTetri(totals[i]!)}</span>
+            {/* Last in the DOM, so Tab goes product → quantity → delete; on phones it sits top right (explicit grid cell) */}
+            <button type="button" aria-label={fmt(t.app.invoice.deleteLineAria, { n: i + 1 })} className="col-start-5 row-start-1 min-w-6 justify-self-end text-slate-600 hover:text-red-700 dark:text-slate-300 dark:hover:text-red-400 sm:col-start-auto sm:row-start-auto sm:justify-self-auto" onClick={() => setLines((ls) => ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankLine()])}>✕</button>
+            {lineMsg(i) && <p id={`line-issue-${i}`} className="col-span-full text-sm text-red-700 dark:text-red-400">{lineMsg(i)}</p>}
           </div>
         ))}
         {/* An invoice fits at most 2 A4 pages (ADR-14): no 41st line */}
@@ -320,7 +345,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
           >
             {t.app.invoice.addLine}
           </button>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-slate-600 dark:text-slate-400">
             {fmt(t.app.invoice.lineCount, { n: lines.length, max: MAX_INVOICE_LINES })}
           </span>
           {lines.length >= MAX_INVOICE_LINES && (
@@ -399,7 +424,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
               </label>
             </div>
             {discountError && (
-              <span role="alert" className="text-sm text-red-600 dark:text-red-400">{discountError}</span>
+              <span className="text-sm text-red-700 dark:text-red-400">{discountError}</span>
             )}
             {vatOn && (
               <div className="mt-2 flex flex-col gap-1.5">
@@ -435,7 +460,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
             {discount > 0 && (
               <>
                 <dt className="text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.discountRow, { pct: formatPct(discountPct) })}</dt>
-                <dd className="text-emerald-600 dark:text-emerald-400">−{formatTetri(discount)} ₾</dd>
+                <dd className="text-emerald-700 dark:text-emerald-400">−{formatTetri(discount)} ₾</dd>
               </>
             )}
             {vatOn && !vatIncluded && (
@@ -454,6 +479,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
             )}
           </dl>
         </div>
+        {totalMsg && <p className="text-right text-sm text-red-700 dark:text-red-400">{totalMsg}</p>}
       </div>
 
       <Field label={t.app.invoice.note}>
@@ -463,12 +489,12 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
       <div className="flex items-center gap-3">
         <button className={btn} onClick={save}>{editing ? t.app.status.saveDraft : t.app.invoice.saveAndView}</button>
         {onCancel && <button className={btn2} onClick={onCancel}>{t.app.cancel}</button>}
-        {tried && !ok && (
-          <span role="alert" className="text-sm text-red-600">
-            {!partyOk(buyer) ? t.app.fixFields : t.app.invoice.pickAllLines}
-          </span>
-        )}
       </div>
+      {tried && !ok && (
+        <div ref={summaryRef} tabIndex={-1} role="alert" className="text-sm text-red-700 dark:text-red-400">
+          {problems.map((m) => <p key={m}>{m}</p>)}
+        </div>
+      )}
     </section>
   );
 }

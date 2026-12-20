@@ -12,7 +12,8 @@ import { invoicesTable } from "@/lib/backup";
 import { DatePicker } from "../DatePicker";
 import { NumberInput } from "../NumberInput";
 import { type Data, type Invoice, todayIso, update } from "../store";
-import { input, btn2 } from "./ui";
+import { go } from "../shell/nav";
+import { input, btn, btn2, tap } from "./ui";
 import { Field } from "./Me";
 
 const PAGE = 50;
@@ -40,8 +41,8 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
         .some((s) => s.toLowerCase().includes(needle))) &&
     (!from || inv.date >= from) &&
     (!to || inv.date <= to) &&
-    (minT === null || inv.totalTetri >= minT) &&
-    (maxT === null || inv.totalTetri <= maxT) &&
+    (minT === null || amountNow(inv) >= minT) && // the amount that counts (cancelled = 0), as sorting and the total do
+    (maxT === null || amountNow(inv) <= maxT) &&
     (!status || statusOf(inv) === status),
   );
   // Same date → by running counter (the N in YYYYMMDD-N), so the order is the order of issue.
@@ -71,7 +72,7 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
   const amount = (inv: Invoice) => (
     // Cancelled: the old amount crossed out, then what it is worth now
     inv.cancelledOn
-      ? <span><span className="mr-1.5 text-xs line-through opacity-50">{formatTetri(inv.totalTetri)}</span>{formatTetri(0)}</span>
+      ? <span><span className="mr-1.5 text-xs line-through text-slate-600 dark:text-slate-300">{formatTetri(inv.totalTetri)}</span>{formatTetri(0)}</span>
       : <span>{formatTetri(inv.totalTetri)}</span>
   );
   // Click a column: newest / biggest first; click again to flip.
@@ -81,12 +82,12 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
     return (
         <button
           type="button"
-          className={`inline-flex items-center gap-1 hover:opacity-100 ${on ? "font-semibold opacity-100" : ""}`}
+          className={`inline-flex min-h-6 items-center gap-1 px-1 hover:underline ${on ? "font-semibold" : ""}`}
           title={t.app.list.sortHint}
           onClick={() => setSort({ by, dir: on && sort.dir === "desc" ? "asc" : "desc" })}
         >
           {label}
-          <span aria-hidden="true" className={on ? "" : "opacity-40"}>{on && sort.dir === "asc" ? "↑" : "↓"}</span>
+          <span aria-hidden="true" className={on ? "" : "text-slate-500 dark:text-slate-400"}>{on && sort.dir === "asc" ? "↑" : "↓"}</span>
         </button>
     );
   };
@@ -96,9 +97,17 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
     if (confirm(fmt(t.app.list.confirmDelete, { n: inv.number }))) update((d) => deleteDraft(d, inv.number));
   };
 
+  if (data.invoices.length === 0)
+    return (
+      <section className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+        <p className="text-slate-600 dark:text-slate-300">{t.app.list.empty}</p>
+        <button className={btn} onClick={() => go("new")}>{t.dashboard.emptyCta}</button>
+      </section>
+    );
+
   return (
     <section className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+      <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-6">
         <div className="col-span-2 sm:col-span-1">
         <Field label={t.app.list.search}>
           <TextInput className={input} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -118,13 +127,13 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
         </div>
       </div>
       <div className="flex flex-wrap items-baseline gap-3 text-sm">
-        <span className="opacity-70">{fmt(t.app.list.found, { n: rows.length, sum: formatTetri(sum) })}</span>
-        {filtering && <button className="text-blue-600 hover:underline" onClick={clear}>{t.app.list.clearFilters}</button>}
-        {rows.length > 0 && <button className="text-blue-600 hover:underline" onClick={() => downloadCsv(`invoices-${todayIso()}.csv`, invoicesTable(rows))}>{t.app.list.exportCsv}</button>}
+        <span className="text-slate-600 dark:text-slate-300">{fmt(t.app.list.found, { n: rows.length, sum: formatTetri(sum) })}</span>
+        {filtering && <button className={`${tap} text-blue-700 dark:text-blue-400`} onClick={clear}>{t.app.list.clearFilters}</button>}
+        {rows.length > 0 && <button className={`${tap} text-blue-700 dark:text-blue-400`} onClick={() => downloadCsv(`invoices-${todayIso()}.csv`, invoicesTable(rows))}>{t.app.list.exportCsv}</button>}
       </div>
       {/* Phones: one card per invoice and sort buttons; the table needs more width than a phone has. */}
       <div className="flex items-center gap-3 text-sm sm:hidden">
-        <span className="opacity-70">{t.app.list.sortBy}</span>
+        <span className="text-slate-600 dark:text-slate-300">{t.app.list.sortBy}</span>
         {sortButton("date", t.app.list.colDate)}
         {sortButton("amount", t.app.list.colAmount)}
       </div>
@@ -132,7 +141,7 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
         {shown.map((inv) => (
           <li key={inv.number} className="flex flex-col gap-1 py-3">
             <div className="flex items-baseline justify-between gap-3">
-              <span><button className="font-medium text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button>{badge(inv)}</span>
+              <span><button className={`${tap} font-medium text-blue-700 dark:text-blue-400`} onClick={() => open(inv)}>{inv.number}</button>{badge(inv)}</span>
               <span className="font-semibold tabular-nums">{amount(inv)} ₾</span>
             </div>
             <div className="flex items-baseline justify-between gap-3 text-slate-600 dark:text-slate-300">
@@ -140,32 +149,32 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
               <span className="shrink-0 text-xs tabular-nums">{inv.date.split("-").reverse().join(".")}</span>
             </div>
             <div className="flex justify-end gap-4 pt-1">
-              <button className="text-xs opacity-70 hover:opacity-100" onClick={() => copy(inv)}>{t.app.list.copyAsNew}</button>
-              {isDraft(inv) && <button className="text-xs text-red-600 opacity-70 hover:opacity-100" onClick={() => remove(inv)}>{t.app.delete}</button>}
+              <button className={`${tap} text-xs text-slate-700 dark:text-slate-200`} aria-label={`${t.app.list.copyAsNew}: ${inv.number}`} onClick={() => copy(inv)}>{t.app.list.copyAsNew}</button>
+              {isDraft(inv) && <button className={`${tap} text-xs text-red-700 dark:text-red-400`} aria-label={`${t.app.delete}: ${inv.number}`} onClick={() => remove(inv)}>{t.app.delete}</button>}
             </div>
           </li>
         ))}
       </ul>
       <table className="hidden w-full text-sm sm:table">
         <thead>
-          <tr className="border-b text-left opacity-70">
+          <tr className="border-b text-left text-slate-600 dark:text-slate-300">
             <th className="py-1">{t.app.list.colNumber}</th>
             <th aria-sort={ariaSort("date")}>{sortButton("date", t.app.list.colDate)}</th>
             <th>{t.app.list.colBuyer}</th>
             <th className="text-right" aria-sort={ariaSort("amount")}>{sortButton("amount", t.app.list.colAmount)}</th>
-            <th />
+            <th><span className="sr-only">{t.app.list.colActions}</span></th>
           </tr>
         </thead>
         <tbody>
           {shown.map((inv) => (
             <tr key={inv.number} className="border-b border-gray-200 dark:border-gray-800">
-              <td className="py-1.5"><button className="text-blue-600 hover:underline" onClick={() => open(inv)}>{inv.number}</button>{badge(inv)}</td>
+              <td className="py-1.5"><button className={`${tap} text-blue-700 dark:text-blue-400`} onClick={() => open(inv)}>{inv.number}</button>{badge(inv)}</td>
               <td>{inv.date.split("-").reverse().join(".")}</td>
-              <td>{inv.buyer.name} <span className="opacity-50">{inv.buyer.code}</span></td>
+              <td>{inv.buyer.name} <span className="text-slate-600 dark:text-slate-300">{inv.buyer.code}</span></td>
               <td className="text-right tabular-nums">{amount(inv)}</td>
               <td className="space-x-2 text-right">
-                <button className="text-xs opacity-60 hover:opacity-100" onClick={() => copy(inv)}>{t.app.list.copyAsNew}</button>
-                {isDraft(inv) && <button className="text-xs text-red-600 opacity-60 hover:opacity-100" onClick={() => remove(inv)}>{t.app.delete}</button>}
+                <button className={`${tap} text-xs text-slate-700 dark:text-slate-200`} aria-label={`${t.app.list.copyAsNew}: ${inv.number}`} onClick={() => copy(inv)}>{t.app.list.copyAsNew}</button>
+                {isDraft(inv) && <button className={`${tap} text-xs text-red-700 dark:text-red-400`} aria-label={`${t.app.delete}: ${inv.number}`} onClick={() => remove(inv)}>{t.app.delete}</button>}
               </td>
             </tr>
           ))}
@@ -176,7 +185,6 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
           {fmt(t.app.list.showMore, { n: Math.min(PAGE, rows.length - limit) })}
         </button>
       )}
-      {data.invoices.length === 0 && <p className="text-sm opacity-60">{t.app.list.empty}</p>}
     </section>
   );
 }

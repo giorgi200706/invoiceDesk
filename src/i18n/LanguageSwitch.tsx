@@ -59,7 +59,7 @@ export function LanguageSwitch({ className = "" }: { className?: string }) {
       <button
         ref={btnRef}
         type="button"
-        aria-label={t.language.label}
+        aria-label={`${t.language.label}: ${lang.toUpperCase()}`} // contains the visible text (WCAG 2.5.3)
         title={t.language.label}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -96,11 +96,11 @@ export function LanguageSwitch({ className = "" }: { className?: string }) {
                 }
               }}
               className={`flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm outline-none focus-visible:bg-slate-100 hover:bg-slate-100 dark:focus-visible:bg-slate-800 dark:hover:bg-slate-800 ${
-                l === lang ? "font-semibold text-blue-600 dark:text-blue-400" : "text-slate-800 dark:text-slate-100"
+                l === lang ? "font-semibold text-blue-700 dark:text-blue-400" : "text-slate-800 dark:text-slate-100"
               }`}
             >
               <span>{t.language.names[l]}</span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">{l.toUpperCase()}</span>
+              <span className="text-xs text-slate-600 dark:text-slate-400">{l.toUpperCase()}</span>
             </li>
           ))}
         </ul>

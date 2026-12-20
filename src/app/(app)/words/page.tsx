@@ -40,8 +40,8 @@ export default function WordsPage() {
     mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-12">
-      <header className="flex flex-col gap-2">
+    <main id="main" className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-12">
+      <header lang="ka" className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold sm:text-3xl">თანხა სიტყვებით — ლარი და თეთრი</h1>
         <p className="text-slate-700 dark:text-slate-300">
           ჩაწერეთ თანხა ციფრებით და მაშინვე მიიღებთ მის ქართულ წერილობით ფორმას, მაგალითად ინვოისისთვის ან ხელშეკრულებისთვის.
@@ -49,20 +49,20 @@ export default function WordsPage() {
       </header>
       <AmountToWords />
 
-      <section aria-labelledby="ex" className="flex flex-col gap-3">
+      <section lang="ka" aria-labelledby="ex" className="flex flex-col gap-3">
         <h2 id="ex" className="text-xl font-semibold">მაგალითები</h2>
         <ul className="flex flex-col gap-2">
           {examples.map((e) => (
             <li key={e.a} className="rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
               <span className="font-semibold tabular-nums">{e.a} ₾</span>
-              <span className="text-slate-600 dark:text-slate-400"> → </span>
+              <span className="text-slate-600 dark:text-slate-300"> → </span>
               <span>{e.words}</span>
             </li>
           ))}
         </ul>
       </section>
 
-      <section aria-labelledby="faq" className="flex flex-col gap-3">
+      <section lang="ka" aria-labelledby="faq" className="flex flex-col gap-3">
         <h2 id="faq" className="text-xl font-semibold">ხშირი კითხვები</h2>
         {FAQ.map((f) => (
           <div key={f.q}>

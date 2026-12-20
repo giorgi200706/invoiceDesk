@@ -55,25 +55,27 @@ export function useGeorgianMode(): Ctx {
 export function GeorgianToggle({ className = "" }: { className?: string }) {
   const { georgian, setGeorgian } = useGeorgianMode();
   const { t } = useT();
+  const text = georgian ? t.keyboard.on : t.keyboard.off; // "ქა" = typing Georgian, "Abc" = typing as is
   return (
     <button
       type="button"
       role="switch"
       aria-checked={georgian}
-      aria-label={t.keyboard.label}
+      // the accessible name contains the visible text (WCAG 2.5.3)
+      aria-label={`${t.keyboard.label}: ${text}`}
       title={t.keyboard.label}
       onClick={() => setGeorgian(!georgian)}
       className={`inline-flex h-9 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
         georgian
           ? "border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-600"
-          : "border-gray-300 bg-white text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
       } ${className}`}
     >
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
         <rect x="2.5" y="6" width="19" height="12" rx="2" />
         <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
       </svg>
-      {georgian ? t.keyboard.on : t.keyboard.off}
+      {text}
     </button>
   );
 }

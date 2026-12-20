@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 // Local dev and other builds stay at the site root.
 const pages = process.env.GITHUB_PAGES === "1";
 const basePath = pages ? "/invoiceDesk" : "";
+// Service-worker cache version: follows the build (commit in CI, build time locally), so old caches are dropped.
+const buildId = process.env.GITHUB_SHA?.slice(0, 12) || Date.now().toString(36);
 
 const nextConfig: NextConfig = {
   // Off everywhere: not supported with static export (and route segment config like
@@ -11,7 +13,7 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   partialPrefetching: false,
   ...(pages && { output: "export", basePath, trailingSlash: true, images: { unoptimized: true } }),
-  env: { NEXT_PUBLIC_BASE_PATH: basePath },
+  env: { NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_BUILD_ID: buildId },
   turbopack: {
     rules: {
       "*.css": {

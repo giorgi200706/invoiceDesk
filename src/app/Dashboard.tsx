@@ -3,6 +3,8 @@
 import { isDraft, isSale, statusOf, waitingTetri } from "@/lib/invoiceStatus";
 import { useMemo, useState } from "react";
 import type { Data } from "./store";
+import { btn } from "./invoice/ui";
+import { go } from "./shell/nav";
 import { ka } from "../i18n/dict.ka";
 import { fmt } from "../i18n/format";
 import { formatDisplayDate, MONTH_NAMES, parseIso, todayIso, type CalLocale } from "../lib/calendar";
@@ -17,6 +19,7 @@ export type DashboardLabels = {
   title: string;
   emptyTitle: string;
   emptyHint: string;
+  emptyCta: string;
   kpiTotal: string;
   kpiThisMonth: string;
   kpiVsLastMonth: string; // shown after the % change
@@ -174,10 +177,10 @@ function Card({ title, children, className = "" }: { title: string; children: Re
 function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: React.ReactNode; tone?: "up" | "down" }) {
   return (
     <div className="rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="text-xs text-zinc-500 dark:text-zinc-400">{label}</div>
+      <div className="text-xs text-zinc-600 dark:text-zinc-400">{label}</div>
       <div className="mt-1 break-words text-lg font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{value}</div>
       {sub !== undefined && (
-        <div className={`mt-0.5 text-xs ${tone === "up" ? "text-emerald-600 dark:text-emerald-400" : tone === "down" ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"}`}>{sub}</div>
+        <div className={`mt-0.5 text-xs ${tone === "up" ? "text-emerald-700 dark:text-emerald-400" : tone === "down" ? "text-red-700 dark:text-red-400" : "text-zinc-600 dark:text-zinc-400"}`}>{sub}</div>
       )}
     </div>
   );
@@ -209,18 +212,18 @@ function TreeRows({ nodes, f, defaultOpen }: { nodes: TreeNode[]; f: Fmt; defaul
     <ul className="space-y-1">
       {nodes.map((n, i) => {
         const mark =
-          i === best ? <span className="text-emerald-600 dark:text-emerald-400" title={f.t.treeBest} aria-label={f.t.treeBest}>▲</span>
-          : i === worst ? <span className="text-amber-600 dark:text-amber-400" title={f.t.treeWorst} aria-label={f.t.treeWorst}>▼</span>
+          i === best ? <span className="text-emerald-700 dark:text-emerald-400" title={f.t.treeBest} aria-label={f.t.treeBest}>▲</span>
+          : i === worst ? <span className="text-amber-700 dark:text-amber-400" title={f.t.treeWorst} aria-label={f.t.treeWorst}>▼</span>
           : null;
         const row = (
           <>
             <span className="flex flex-1 items-center gap-1.5 text-sm text-zinc-800 sm:min-w-0 dark:text-zinc-100">
-              {n.children.length > 0 ? <span className="inline-block w-3 text-zinc-400 transition-transform group-open:rotate-90" aria-hidden>▸</span> : <span className="inline-block w-3" />}
+              {n.children.length > 0 ? <span className="inline-block w-3 text-zinc-500 transition-transform group-open:rotate-90" aria-hidden>▸</span> : <span className="inline-block w-3" />}
               <span className="sm:truncate">{nodeLabel(n, f)}</span>
               {mark}
             </span>
             <span className="text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-50">{money(n.totalTetri)}</span>
-            <span className="hidden w-16 text-right text-xs tabular-nums text-zinc-500 sm:inline dark:text-zinc-400">{fill(f.t.invoicesCount, { n: n.count })}</span>
+            <span className="hidden w-16 text-right text-xs tabular-nums text-zinc-600 sm:inline dark:text-zinc-400">{fill(f.t.invoicesCount, { n: n.count })}</span>
             <div className="w-full pl-[18px]"><ShareBar ratio={n.totalTetri / max} className={i === best ? "bg-emerald-500" : i === worst ? "bg-amber-500" : "bg-blue-500 dark:bg-blue-400"} /></div>
           </>
         );
@@ -280,9 +283,13 @@ export function Dashboard({ data, locale = "ka", t: tIn }: { data: Data; locale?
 
   if (data.invoices.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
-        <p className="text-base font-semibold text-zinc-800 dark:text-zinc-100">{t.emptyTitle}</p>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{t.emptyHint}</p>
+      <div className="space-y-4">
+        <h1 className="bg-gradient-to-r from-blue-600 to-violet-600 bg-clip-text text-xl font-bold text-transparent">{t.title}</h1>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
+          <h2 className="text-base font-semibold text-zinc-800 dark:text-zinc-100">{t.emptyTitle}</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-300">{t.emptyHint}</p>
+          <button className={btn} onClick={() => go("new")}>{t.emptyCta}</button>
+        </div>
       </div>
     );
   }
@@ -317,13 +324,13 @@ export function Dashboard({ data, locale = "ka", t: tIn }: { data: Data; locale?
       {items.map((it, i) => (
         <li key={`${it.name}-${i}`}>
           <div className="flex items-baseline gap-2 text-sm">
-            <span className="w-4 text-xs tabular-nums text-zinc-400">{i + 1}</span>
+            <span className="w-4 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">{i + 1}</span>
             <span className="min-w-0 flex-1 truncate text-zinc-800 dark:text-zinc-100">{it.name}</span>
             <span className="font-medium tabular-nums text-zinc-900 dark:text-zinc-50">{money(it.totalTetri)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2 pl-6">
             <div className="flex-1"><ShareBar ratio={it.share} className="bg-gradient-to-r from-blue-600 to-violet-500" /></div>
-            <span className="w-10 text-right text-xs tabular-nums text-zinc-500 dark:text-zinc-400" title={t.share}>{pct(Math.round(it.share * 1000) / 10)}%</span>
+            <span className="w-10 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400" title={t.share}>{pct(Math.round(it.share * 1000) / 10)}%</span>
           </div>
         </li>
       ))}
@@ -379,7 +386,7 @@ export function Dashboard({ data, locale = "ka", t: tIn }: { data: Data; locale?
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title={t.topCustomersTitle}>{topList(m.topC)}</Card>
-        <Card title={t.topProductsTitle}>{m.topP.length > 0 ? topList(m.topP) : <p className="text-sm text-zinc-500">{t.noData}</p>}</Card>
+        <Card title={t.topProductsTitle}>{m.topP.length > 0 ? topList(m.topP) : <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.noData}</p>}</Card>
       </div>
 
       <Card title={t.activityTitle}>
@@ -393,11 +400,11 @@ export function Dashboard({ data, locale = "ka", t: tIn }: { data: Data; locale?
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                   <span className="min-w-0 text-zinc-800 dark:text-zinc-100">
                     {title}
-                    <span className="text-zinc-500 dark:text-zinc-400"> · {e.type === "invoice" ? e.buyer : e.name}</span>
+                    <span className="text-zinc-600 dark:text-zinc-400"> · {e.type === "invoice" ? e.buyer : e.name}</span>
                   </span>
                   {e.type === "invoice" && <span className="font-medium tabular-nums text-zinc-900 dark:text-zinc-50">{money(e.totalTetri)}</span>}
                 </div>
-                <time dateTime={e.date} className="text-xs text-zinc-500 dark:text-zinc-400">{formatDisplayDate(e.date, locale)}</time>
+                <time dateTime={e.date} className="text-xs text-zinc-600 dark:text-zinc-400">{formatDisplayDate(e.date, locale)}</time>
               </li>
             );
           })}

@@ -4,12 +4,13 @@
  * ka/ru locales saves with ";"), quoted cells, "" escapes and line breaks inside quotes.
  */
 
-// Excel runs a cell that starts with = or @ (or +/- followed by text) as a formula: prefix it with '.
-// "+995…" phones and plain numbers stay as they are.
-const FORMULA = /^(?:[=@]|[+-]\D)/;
+// Excel runs a cell that starts with = + - @ (or TAB / CR / LF before them) as a formula (OWASP): prefix it with '.
+// Plain numbers and phones ("-5", "+995 555 12 34") stay as they are.
+const NUMBERLIKE = /^[+-]?\d[\d\s.,-]*$/;
+const FORMULA = (v: string) => /^[=+\-@\t\r\n]/.test(v) && !NUMBERLIKE.test(v);
 
 function cell(v: string): string {
-  const s = FORMULA.test(v) ? "'" + v : v;
+  const s = FORMULA(v) ? "'" + v : v;
   return /[",;\r\n]|^\s|\s$/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
@@ -53,5 +54,5 @@ export function parseCsv(text: string): string[][] {
   if (cur || row.length) rows.push([...row, cur]);
   return rows
     .filter((r) => r.some((x) => x.trim()))
-    .map((r) => r.map((x) => (x.startsWith("'") && FORMULA.test(x.slice(1)) ? x.slice(1) : x)));
+    .map((r) => r.map((x) => (x.startsWith("'") && FORMULA(x.slice(1)) ? x.slice(1) : x)));
 }

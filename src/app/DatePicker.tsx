@@ -166,14 +166,15 @@ export function DatePicker({
         type="button"
         data-trigger
         id={id}
-        aria-label={ariaLabel}
+        // the name contains the visible date (WCAG 2.5.3): "Date: 20 December 2026"
+        aria-label={ariaLabel && text.trim() ? `${ariaLabel}: ${text}` : ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={`${className ?? ""} flex items-center justify-between gap-2 text-left`}
         onClick={() => (open ? close() : openPicker())}
       >
-        <span className={`truncate ${selected ? "" : "text-zinc-500 dark:text-zinc-400"}`}>{text || " "}</span>
-        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <span className={`truncate ${selected ? "" : "text-zinc-600 dark:text-zinc-400"}`}>{text || " "}</span>
+        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-zinc-600 dark:text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4.5" width="18" height="16" rx="2" />
           <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
         </svg>
@@ -216,7 +217,7 @@ export function DatePicker({
               ›
             </button>
           </div>
-          <div className="grid grid-cols-7 text-center text-xs font-medium text-zinc-500 dark:text-zinc-400" aria-hidden="true">
+          <div className="grid grid-cols-7 text-center text-xs font-medium text-zinc-600 dark:text-zinc-400" aria-hidden="true">
             {WEEKDAY_SHORT[locale].map((w) => (
               <div key={w} className="py-1">
                 {w}

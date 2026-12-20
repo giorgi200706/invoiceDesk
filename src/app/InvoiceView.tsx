@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { amountToGeorgianWords } from "@/lib/amountToGeorgianWords";
+import { formatQty } from "@/lib/formatQty";
 import { formatPct, formatTetri, lineTotalTetri, priceToTetri, tetriToAmountString, VAT_PCT } from "@/lib/invoice";
 import { beforeVatTetri } from "@/lib/invoiceStatus";
 import { documentCode, layoutInvoice } from "@/lib/invoiceLayout";
@@ -40,7 +41,7 @@ export function printInvoice(style: InvoiceStyle, fileName: string) {
 const isoToDots = (iso: string) => iso.split("-").reverse().join(".");
 
 const ROW_H = "8mm";
-const COLS = "9mm minmax(0,1fr) 15mm 18mm 26mm 28mm";
+const COLS = "9mm minmax(0,1fr) 15mm 23mm 26mm 28mm"; // qty column fits "999 999,999"
 
 function PartyBlock({ title, p }: { title: string; p: Party }) {
   return (
@@ -95,8 +96,8 @@ function Rows({ lines, from, rows }: { lines: Line[]; from: number; rows: number
             <div className="px-1.5 text-center text-slate-500">{l ? from + k + 1 : ""}</div>
             <div className="line-clamp-2 break-words px-1.5 leading-[12px]">{l?.name}</div>
             <div className="truncate px-1.5">{l?.unit}</div>
-            {/* Same number style as the totals: "1,5" and "4,50" */}
-            <div className="truncate px-1.5 text-right">{l?.qty.replace(".", ",")}</div>
+            {/* Same number style as the totals: "1,5", "1 234" */}
+            <div className="truncate px-1.5 text-right">{l ? formatQty(l.qty) : ""}</div>
             <div className="truncate px-1.5 text-right">{l ? formatTetri(priceToTetri(l.price) ?? 0) : ""}</div>
             <div className="truncate px-1.5 text-right font-medium">
               {l ? formatTetri(lineTotalTetri(l.qty, l.price) ?? 0) : ""}
@@ -138,7 +139,7 @@ function Sheet({ children, page, pages, style, draft }: { children: React.ReactN
         </div>
       )}
       <footer
-        className="mt-3 flex items-center justify-between border-t pt-1.5 text-[8px] text-slate-400"
+        className="mt-3 flex items-center justify-between border-t pt-1.5 text-[8px] text-slate-500"
         style={{ borderColor: "var(--inv-line)" }}
       >
         <span className="inline-flex items-center gap-1">
@@ -276,6 +277,8 @@ function Totals({ inv }: { inv: Invoice }) {
   const net = beforeVatTetri(inv);
   const sub = inv.subtotalTetri ?? net;
   const vatOnTop = inv.vatIncluded === false && inv.vatTetri !== undefined;
+  const cancelled = !!inv.cancelledOn;
+  const danger = { color: "var(--inv-danger)" };
   return (
     <div className="mt-4 flex flex-col items-end">
       <div className="w-[86mm] text-[11px] tabular-nums">
@@ -285,7 +288,7 @@ function Totals({ inv }: { inv: Invoice }) {
             <span>{formatTetri(sub)} ₾</span>
           </div>
         ) : null}
-        {sub > net ? (
+        {sub > net && !(cancelled && !inv.discountPct) ? (
           <div className="flex justify-between py-0.5">
             <span className="text-slate-600">ფასდაკლება {formatPct(inv.discountPct ?? 0)}%</span>
             <span>−{formatTetri(sub - net)} ₾</span>
@@ -297,33 +300,33 @@ function Totals({ inv }: { inv: Invoice }) {
             <span>+{formatTetri(inv.vatTetri!)} ₾</span>
           </div>
         ) : null}
+        {/* Cancelled (ADR-23): the old amount stays readable but struck through; what is owed now is 0 */}
+        {cancelled && (
+          <div className="mt-1 flex items-baseline justify-between py-0.5">
+            <span className="text-slate-600">ინვოისის თანხა</span>
+            <span className="text-slate-600 line-through">{formatTetri(inv.totalTetri)} ₾</span>
+          </div>
+        )}
         <div
-          className="mt-1 flex items-baseline justify-between border-t-2 pt-1.5 font-bold"
-          style={{ borderColor: "var(--inv-total)", color: "var(--inv-total)" }}
+          className={`${cancelled ? "" : "mt-1 "}flex items-baseline justify-between border-t-2 pt-1.5 font-bold`}
+          style={{ borderColor: cancelled ? "var(--inv-danger)" : "var(--inv-total)", color: cancelled ? "var(--inv-danger)" : "var(--inv-total)" }}
         >
-          <span className="text-[11px]">სულ გადასახდელი</span>
-          <span className={`text-[17px] ${inv.cancelledOn ? "line-through opacity-50" : ""}`}>{formatTetri(inv.totalTetri)} ₾</span>
+          <span className="text-[11px]">{cancelled ? "გაუქმებულია · გადასახდელი" : "სულ გადასახდელი"}</span>
+          <span className="text-[17px]">{formatTetri(cancelled ? 0 : inv.totalTetri)} ₾</span>
         </div>
         {inv.vatIncluded && inv.vatTetri !== undefined && (
-          <div className="flex justify-between py-0.5 text-[10px] text-slate-600">
+          <div className={`flex justify-between py-0.5 text-[10px] text-slate-600 ${cancelled ? "line-through" : ""}`}>
             <span>მ.შ. დღგ {VAT_PCT}%</span>
             <span>{formatTetri(inv.vatTetri)} ₾</span>
           </div>
         )}
-        {/* Cancelled (ADR-23): the old amount stays readable, what is owed now is 0 */}
-        {inv.cancelledOn && (
-          <div className="mt-1 flex items-baseline justify-between font-bold text-red-600">
-            <span className="text-[11px]">გაუქმების შემდეგ</span>
-            <span className="text-[17px]">{formatTetri(0)} ₾</span>
-          </div>
-        )}
       </div>
       <div className="mt-1.5 w-full text-right text-[10px] text-slate-700">
-        სიტყვებით: {amountToGeorgianWords(tetriToAmountString(inv.cancelledOn ? 0 : inv.totalTetri))}
+        სიტყვებით: {amountToGeorgianWords(tetriToAmountString(cancelled ? 0 : inv.totalTetri))}
       </div>
-      {inv.cancelledOn && (
-        <p className="mt-2 w-full rounded border border-red-600 px-2 py-1 text-[10px] leading-snug text-red-700">
-          ინვოისი გაუქმებულია {isoToDots(inv.cancelledOn)}. მიზეზი: {inv.cancelReason}
+      {cancelled && (
+        <p className="mt-2 w-full rounded border px-2 py-1 text-[10px] leading-snug" style={{ ...danger, borderColor: "var(--inv-danger)" }}>
+          ინვოისი გაუქმებულია {isoToDots(inv.cancelledOn!)}. მიზეზი: {inv.cancelReason}
         </p>
       )}
       {inv.note && (
@@ -346,7 +349,7 @@ export function InvoiceView({ inv, style = "color", decorative = false, logo }: 
   const code = documentCode(inv);
 
   return (
-    <div className="invoice-scroll">
+    <div className="invoice-scroll" lang="ka">
       <div className="invoice-root mx-auto flex w-max flex-col gap-6">
         {pages.map((pg, i) => {
           const first = i === 0;
@@ -361,7 +364,7 @@ export function InvoiceView({ inv, style = "color", decorative = false, logo }: 
                       <Title className="mt-3 text-[28px] font-bold leading-none tracking-tight">ინვოისი</Title>
                       {inv.corrects && <div className="mt-1 text-[11px]">ცვლის გაუქმებულ ინვოისს № {inv.corrects}</div>}
                       {inv.cancelledOn && (
-                        <div className="mt-1.5 inline-block rounded border-2 border-red-600 px-2 py-0.5 text-[11px] font-bold uppercase text-red-600">
+                        <div className="mt-1.5 inline-block rounded border-2 px-2 py-0.5 text-[11px] font-bold uppercase" style={{ color: "var(--inv-danger)", borderColor: "var(--inv-danger)" }}>
                           გაუქმებულია · {isoToDots(inv.cancelledOn)}
                         </div>
                       )}

@@ -104,7 +104,7 @@ function RailItem({
       {active && !primary && <span aria-hidden="true" className="absolute -left-2 top-2 h-7 w-1 rounded-r bg-blue-600 dark:bg-blue-400" />}
       {item.icon}
       {!collapsed && <span className="truncate">{item.label}</span>}
-      {!collapsed && item.key && <kbd className="ml-auto text-[10px] opacity-60">{item.key}</kbd>}
+      {!collapsed && item.key && <kbd className="ml-auto text-[10px]">{item.key}</kbd>}
       <Badge n={count} />
       {collapsed && (
         <span
@@ -200,18 +200,20 @@ export function Toolbar({
   const isActive = (i: Item) => !!i.tab && i.tab === tab;
   const w = collapsed ? "w-16" : "w-52";
 
+  const tabCls = (on: boolean) =>
+    `relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium ${focusRing} ${
+      on ? "text-blue-600 dark:text-blue-300" : "text-slate-600 dark:text-slate-400"
+    }`;
   const phone = (i: Item) => (
     <button
       key={i.id}
       type="button"
       onClick={i.onClick}
       aria-current={isActive(i) ? "page" : undefined}
-      className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium ${focusRing} ${
-        isActive(i) ? "text-blue-600 dark:text-blue-300" : "text-slate-500 dark:text-slate-400"
-      }`}
+      className={tabCls(isActive(i))}
     >
       {i.icon}
-      <span className="max-w-full truncate px-0.5">{i.label}</span>
+      <span className="max-w-full truncate">{i.label}</span>
       {counts?.[i.tab!] ? <Badge n={counts[i.tab!]} /> : null}
     </button>
   );
@@ -246,7 +248,7 @@ export function Toolbar({
         <div className="flex h-14 items-stretch">
           {phone(main[0])}
           {phone(main[1])}
-          <div className="relative flex flex-1 justify-center">
+          <div className="relative flex w-10 shrink-0 justify-center">
             <button
               type="button"
               onClick={create.onClick}
@@ -259,33 +261,29 @@ export function Toolbar({
           </div>
           {phone(main[2])}
           {phone(main[3])}
-        </div>
-        <div ref={moreRef} className="absolute -top-4 right-2">
-          <button
-            type="button"
-            onClick={() => setMore((v) => !v)}
-            aria-label={labels.more}
-            aria-expanded={more}
-            className={`flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${focusRing}`}
-          >
-            {I.more}
-          </button>
-          {more && (
-            <ul className="absolute bottom-10 right-0 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-              {bottom.map((i) => {
-                const c = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
-                return (
-                  <li key={i.id}>
-                    {i.href ? (
-                      <Link href={i.href} className={c} onClick={() => setMore(false)}>{i.icon}{i.label}</Link>
-                    ) : (
-                      <button type="button" className={c} onClick={() => { setMore(false); i.onClick?.(); }}>{i.icon}{i.label}</button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          {/* "More" is a tab of its own, not a button floating over the bar */}
+          <div ref={moreRef} className="relative flex min-w-0 flex-1">
+            <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className={tabCls(more)}>
+              {I.more}
+              <span className="max-w-full truncate">{labels.more}</span>
+            </button>
+            {more && (
+              <ul className="absolute bottom-full right-1 mb-2 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                {bottom.map((i) => {
+                  const c = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
+                  return (
+                    <li key={i.id}>
+                      {i.href ? (
+                        <Link href={i.href} className={c} onClick={() => setMore(false)}>{i.icon}{i.label}</Link>
+                      ) : (
+                        <button type="button" className={c} onClick={() => { setMore(false); i.onClick?.(); }}>{i.icon}{i.label}</button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       </nav>
     </>

@@ -8,7 +8,8 @@ import type { Data, Invoice, Party, Product } from "../app/store";
 import { lineTotalTetri, parseQuantity, priceToTetri, tetriToAmountString } from "./invoice";
 import { isLogoDataUrl } from "./logo";
 import type { Cell, Sheet } from "./xlsx";
-import { counterOf, statusOf } from "./invoiceStatus";
+import { xmlText } from "./xmlText";
+import { counterOf, isSale, statusOf } from "./invoiceStatus";
 import {
   validateCode,
   validateEmail,
@@ -104,14 +105,18 @@ export const PRODUCT_COLUMNS = ["name", "unit", "price"] as const;
 
 const money = (t: number | undefined) => (t === undefined ? "" : tetriToAmountString(t));
 
-/** Invoice list as text cells (CSV for the accountant, and the base of the Excel "Invoices" sheet). */
-export const invoicesTable = (invoices: readonly Invoice[]): string[][] => [
+/** Invoice list as text cells: the base of the Excel "Invoices" sheet (its columns must not change: old files must still open). */
+const invoiceRows = (invoices: readonly Invoice[]): string[][] => [
   INVOICE_COLUMNS,
   ...invoices.map((i) => [
     i.number, i.date, statusOf(i), i.buyer.name, i.buyer.code, money(i.subtotalTetri ?? i.totalTetri),
     String(i.discountPct ?? 0), money(i.totalTetri), money(i.vatTetri), i.paidOn ?? "", i.cancelledOn ?? "", i.cancelReason ?? "", i.note,
   ]),
 ];
+
+/** Invoice list for the CSV export: the sheet's columns plus "counted_total", what the app counts (0 for drafts and cancelled), so a column sum matches the app. */
+export const invoicesTable = (invoices: readonly Invoice[]): string[][] =>
+  invoiceRows(invoices).map((r, n) => [...r, n === 0 ? "counted_total" : money(isSale(invoices[n - 1]) ? invoices[n - 1].totalTetri : 0)]);
 
 // ---------- Excel workbook (ADR-26) ----------
 
@@ -123,9 +128,21 @@ export const SHEET = { invoices: "Invoices", lines: "Lines", customers: "Custome
 const MONEY_COLS = new Set([5, 6, 7, 8]); // subtotal, discount %, total, VAT: real numbers so Excel can sum them
 const CHUNK = 30_000; // Excel cells hold at most 32 767 characters
 
+/** Cuts text into pieces of at most CHUNK characters, never between the halves of an emoji (a lone half can't be saved in XML). */
+function chunks(s: string): string[] {
+  const out: string[] = [];
+  for (let at = 0; at < s.length; ) {
+    let end = Math.min(at + CHUNK, s.length);
+    if (end < s.length && /[\ud800-\udbff]/.test(s[end - 1])) end--;
+    out.push(s.slice(at, end));
+    at = end;
+  }
+  return out;
+}
+
 /** Invoices + Lines sheets, read-only views of the invoices. Import rebuilds them to detect edits. */
 function invoiceSheets(invoices: readonly Invoice[]): { inv: Cell[][]; lines: Cell[][] } {
-  const [head, ...rows] = invoicesTable(invoices);
+  const [head, ...rows] = invoiceRows(invoices);
   return {
     inv: [head, ...rows.map((r) => r.map((v, c): Cell => (MONEY_COLS.has(c) ? Number(v) : v)))],
     lines: [
@@ -143,7 +160,8 @@ function invoiceSheets(invoices: readonly Invoice[]): { inv: Cell[][]; lines: Ce
 /** The whole business as sheets. Invoices + counter also go, exact, into the hidden "_data" sheet. */
 export function toWorkbook(d: Data, today: string): Sheet[] {
   const { inv, lines } = invoiceSheets(d.invoices);
-  const json = JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: today, sellerId: d.seller?.id, invoices: d.invoices, counter: d.counter });
+  // U+FFFE / U+FFFF can't be saved in XML as they are: write them as \u escapes (JSON.stringify already does so for control characters and lone surrogates).
+  const json = JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: today, sellerId: d.seller?.id, invoices: d.invoices, counter: d.counter }).replace(/[\ufffe\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
   return [
     { name: SHEET.invoices, rows: inv, textCols: [4] },
     { name: SHEET.lines, rows: lines },
@@ -158,7 +176,7 @@ export function toWorkbook(d: Data, today: string): Sheet[] {
       textCols: [0, 1, 3],
     },
     { name: SHEET.me, rows: [["field", "value"], ...CUSTOMER_COLUMNS.map((k) => [k, d.seller?.[k] ?? ""]), ["vat_payer", d.seller?.vatPayer ? "yes" : "no"]], textCols: [1] },
-    { name: SHEET.data, rows: [["json"], ...Array.from({ length: Math.ceil(json.length / CHUNK) }, (_, i) => [json.slice(i * CHUNK, (i + 1) * CHUNK)])], hidden: true },
+    { name: SHEET.data, rows: [["json"], ...chunks(json).map((c) => [c])], hidden: true },
   ];
 }
 
@@ -189,7 +207,7 @@ const excelNumber = (s: string) => (/^\d+(\.\d+)?(e[+-]?\d+)?$/i.test(s) ? Strin
 
 /** Cells match when equal; number cells (amounts, qty) match as values, so 3 = "3.00". */
 const sameCell = (x: string | undefined, y: Cell) =>
-  typeof y === "number" ? (x ?? "").trim() !== "" && Math.round(Number(x) * 1000) === Math.round(y * 1000) : (x ?? "") === y;
+  typeof y === "number" ? (x ?? "").trim() !== "" && Math.round(Number(x) * 1000) === Math.round(y * 1000) : (x ?? "") === xmlText(y); // the file holds only what XML can hold
 const trimRows = <T>(rows: T[][], empty: (v: T) => boolean) => {
   const out = rows.map((r) => {
     const x = [...r];

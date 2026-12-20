@@ -5,6 +5,7 @@ import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
 import { InvoiceView } from "./InvoiceView";
 import { isDraft } from "@/lib/invoiceStatus";
+import { SITE_NAME } from "@/lib/site";
 import { BackupBanner, Welcome } from "./Backup";
 import { Dashboard } from "./Dashboard";
 import { go, openInvoice, useRoute } from "./shell/nav";
@@ -25,17 +26,36 @@ export function InvoiceApp() {
   const { t, lang } = useT();
   const { tab, invoice } = useRoute();
   const [editing, setEditing] = useState<string | null>(null);
+  const viewing = data && invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
+  const editor = !!viewing && editing === viewing.number && isDraft(viewing);
+
+  // One title per screen, in the UI language ("Customers · Invoice Desk").
+  const title = viewing ? fmt(editor ? t.app.status.editTitle : t.app.invoiceTitle, { n: viewing.number }) : t.app.titles[tab];
+  useEffect(() => {
+    const full = `${title} · ${SITE_NAME}`;
+    document.title = full;
+    // Next may write the static metadata title after hydration (streamed metadata): put ours back.
+    // (Not while printing: printInvoice sets the PDF's file name as the title for a moment.)
+    const keep = new MutationObserver(() => {
+      if (document.title !== full && !document.documentElement.hasAttribute("data-invoice-style")) document.title = full;
+    });
+    keep.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => keep.disconnect();
+  }, [title]);
+  // The editor replaces the status box that had focus (e.g. after "Correct" opened the new draft): start at its heading.
+  useEffect(() => {
+    if (editor) document.querySelector<HTMLElement>("main h1")?.focus();
+  }, [editor]);
 
   if (!data) return null;
 
   // Not in demo mode (?demo=1: data in memory only, nothing to lose).
   const real = new URLSearchParams(location.search).get("demo") !== "1";
   const banner = real && <BackupBanner data={data} />;
-  const viewing = invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
-  if (viewing && editing === viewing.number && isDraft(viewing)) {
+  if (viewing && editor) {
     return (
-      <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight">{fmt(t.app.status.editTitle, { n: viewing.number })}</h1>
+      <main id="main" className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
+        <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{title}</h1>
         <NewInvoice
           key={"edit-" + viewing.number}
           data={data}
@@ -52,10 +72,10 @@ export function InvoiceApp() {
   }
   if (viewing) {
     return (
-      <main className="flex flex-col gap-4 p-4 print:p-0">
+      <main id="main" className="flex flex-col gap-4 p-4 print:p-0">
         {banner}
         <PrintActions inv={viewing} customers={data.customers} />
-        {lang !== "ka" && <p className="text-xs opacity-60 print:hidden">{t.app.status.sheetGeorgian}</p>}
+        {lang !== "ka" && <p className="text-xs text-slate-600 dark:text-slate-300 print:hidden">{t.app.status.sheetGeorgian}</p>}
         <StatusBar inv={viewing} replacedBy={data.invoices.find((i) => i.corrects === viewing.number)?.number} onEdit={() => setEditing(viewing.number)} />
         <PriceChanges inv={viewing} products={data.products} />
         <FitToWidth>
@@ -66,11 +86,11 @@ export function InvoiceApp() {
   }
 
   return (
-    <main className={`mx-auto flex w-full flex-col gap-6 px-4 py-8 ${tab === "dashboard" ? "max-w-6xl" : "max-w-4xl"}`}>
+    <main id="main" className={`mx-auto flex w-full flex-col gap-6 px-4 py-8 ${tab === "dashboard" ? "max-w-6xl" : "max-w-4xl"}`}>
       {real && <Welcome data={data} />}
       {banner}
       {/* The dashboard has its own gradient heading */}
-      {tab !== "dashboard" && <h1 className="text-2xl font-semibold tracking-tight">{t.app.titles[tab]}</h1>}
+      {tab !== "dashboard" && <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{title}</h1>}
       {tab === "dashboard" && <Dashboard data={data} locale={lang} t={t.dashboard} />}
       {tab === "new" && (
         <NewInvoice

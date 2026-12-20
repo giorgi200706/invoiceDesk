@@ -1,4 +1,5 @@
 import "@/app/globals.css";
+import { Csp } from "@/app/Csp";
 import type { Metadata, Viewport } from "next";
 import { fontVars } from "@/app/fonts";
 import { ThemeScript } from "@/app/theme/ThemeScript";
@@ -13,6 +14,7 @@ export function LandingRoot({ lang, children }: { lang: Locale; children: React.
     <html lang={lang} suppressHydrationWarning className={`${fontVars} antialiased`}>
       {/* eslint-disable-next-line @next/next/no-head-element -- root layout head, same as the app layout */}
       <head>
+        <Csp />
         <ThemeScript />
       </head>
       <body className="bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">

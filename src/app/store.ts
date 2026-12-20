@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { generateDemoData } from "@/lib/demoData";
+import { parseStored, restoredCounter } from "@/lib/storedData";
 
 /** All app data lives in the browser (localStorage). See ADR-7. */
 
@@ -63,15 +64,40 @@ const listeners = new Set<() => void>();
 const isDemo = () => new URLSearchParams(window.location.search).get("demo") === "1";
 let demoData: Data | null = null;
 
+/** Blocked storage (private mode, policy) throws on access: treat it as empty; `save` then reports the failure. */
+const getRaw = () => {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+};
+
+/** Problems the UI must show (DataNotices): the last write failed / unreadable data was set aside. */
+let saveFailed = false;
+let damaged = false;
+let damagedDismissed = false;
+let canSave = true; // false when unreadable data could not be copied aside: saving would destroy it
+
 function read(): Data {
   if (isDemo()) return (demoData ??= generateDemoData(todayIso()));
-  const raw = localStorage.getItem(KEY);
+  const raw = getRaw();
   if (raw !== cacheRaw) {
     cacheRaw = raw;
-    try {
-      cache = raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY;
-    } catch {
-      cache = EMPTY;
+    cache = EMPTY;
+    if (raw) {
+      const ok = parseStored(raw);
+      if (ok) cache = ok;
+      else {
+        // Unreadable: keep the original text aside first, only then is it safe to start empty.
+        damaged = true;
+        damagedDismissed = false;
+        try {
+          localStorage.setItem(`${KEY}:damaged:${new Date().toISOString()}`, raw);
+        } catch {
+          canSave = false;
+        }
+      }
     }
   }
   return cache;
@@ -91,18 +117,33 @@ function stampCreated<T extends { createdAt?: string }>(next: T[], prev: T[], ke
   });
 }
 
-export function update(fn: (d: Data) => Data) {
+/** Returns false if the change could not be written to storage (it stays on screen, but is lost on reload). */
+export function update(fn: (d: Data) => Data): boolean {
   const prev = read();
   const next = fn(prev);
   next.customers = stampCreated(next.customers, prev.customers, (c) => c.code);
   next.products = stampCreated(next.products, prev.products, (p) => p.name);
-  save(next);
+  return save(next);
 }
 
-function save(next: Data) {
+function save(next: Data): boolean {
+  let ok = true;
   if (isDemo()) demoData = next;
-  else localStorage.setItem(KEY, JSON.stringify(next));
+  else {
+    try {
+      if (!canSave) throw new Error("unreadable data not kept aside");
+      localStorage.setItem(KEY, JSON.stringify(next)); // a failed setItem leaves the old value untouched
+      saveFailed = false;
+    } catch {
+      // Keep the change in memory so the user can still save it to Excel; storage keeps the last good data.
+      saveFailed = true;
+      ok = false;
+    }
+    cacheRaw = getRaw();
+    cache = next;
+  }
   listeners.forEach((l) => l());
+  return ok;
 }
 
 /**
@@ -110,16 +151,27 @@ function save(next: Data) {
  * A file saved in demo mode keeps the demo seller id, which syncDemoFromUrl deletes as leftover demo data on the
  * next load; restoring means the user wants it as their own data, so it gets a normal id.
  */
-export const replaceAll = (data: Data) =>
-  save(data.seller?.id === "demo-seller" ? { ...data, seller: { ...data.seller, id: newId() } } : data);
+export function replaceAll(data: Data): boolean {
+  const seller = data.seller?.id === "demo-seller" ? { ...data.seller, id: newId() } : data.seller;
+  // An older backup must not rewind the counter: numbers already issued here are never reused (ADR-8).
+  return save({ ...data, seller, counter: restoredCounter(read().counter, data.counter) });
+}
 
 const BACKUP_KEY = "kvitari-last-backup";
 /** YYYY-MM-DD of the last JSON backup download in this browser, null = never. */
-export const lastBackup = () => localStorage.getItem(BACKUP_KEY);
+export const lastBackup = () => {
+  try {
+    return localStorage.getItem(BACKUP_KEY);
+  } catch {
+    return null;
+  }
+};
 /** lastBackup() as React state, so the banner and "Last backup" update right after a download. */
 export const useLastBackup = () => useSyncExternalStore(subscribe, lastBackup, () => null);
 export function markBackedUp() {
-  localStorage.setItem(BACKUP_KEY, todayIso());
+  try {
+    localStorage.setItem(BACKUP_KEY, todayIso());
+  } catch {} // only the "last saved" date is lost
   listeners.forEach((l) => l());
 }
 
@@ -156,19 +208,39 @@ export function openDemo() {
   window.location.assign(url);
 }
 
+/** Leaves the demo: same page without `?demo=1`, back on the user's own data (nothing was saved in demo mode). */
+export function closeDemo() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("demo");
+  window.location.assign(url);
+}
+
+export const useIsDemo = () => useSyncExternalStore(() => () => {}, isDemo, () => false);
+
+/** Storage trouble to show in the app shell; `unreadable` also reads storage so it is known before any screen reads data. */
+export function useStorageProblem() {
+  const failed = useSyncExternalStore(subscribe, () => saveFailed, () => false);
+  const unreadable = useSyncExternalStore(subscribe, () => (isDemo() ? false : (read(), damaged && !damagedDismissed)), () => false);
+  return { failed, unreadable };
+}
+export function dismissDamaged() {
+  damagedDismissed = true;
+  listeners.forEach((l) => l());
+}
+
 /**
  * Called once on app entry. Removes demo data that older versions saved into the
  * user's storage (they overwrote it, or kept a backup aside), so demo data never
  * shows outside demo mode. Returns true if this tab is in demo mode.
  */
 export function syncDemoFromUrl(): boolean {
-  const backup = localStorage.getItem(KEY + ":before-demo");
-  if (backup !== null) {
-    if (backup) localStorage.setItem(KEY, backup);
-    else localStorage.removeItem(KEY);
-    localStorage.removeItem(KEY + ":before-demo");
-  }
   try {
+    const backup = localStorage.getItem(KEY + ":before-demo");
+    if (backup !== null) {
+      if (backup) localStorage.setItem(KEY, backup);
+      else localStorage.removeItem(KEY);
+      localStorage.removeItem(KEY + ":before-demo");
+    }
     if (JSON.parse(localStorage.getItem(KEY) ?? "null")?.seller?.id === "demo-seller") localStorage.removeItem(KEY);
   } catch {}
   listeners.forEach((l) => l());

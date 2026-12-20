@@ -15,6 +15,7 @@
 import type { Data, Invoice } from "../app/store";
 import { addDays, parseIso, toIso } from "./calendar";
 import { lineTotalTetri } from "./invoice";
+import { isSale } from "./invoiceStatus";
 
 const dayNumber = (iso: string): number => {
   const p = parseIso(iso)!;
@@ -328,14 +329,39 @@ export function topCustomers(invoices: readonly Invoice[], n: number): TopItem[]
   return top(validInvoices(invoices).map((i) => ({ key: i.buyer.code.trim() || `n:${i.buyer.name.trim()}`, name: i.buyer.name, tetri: i.totalTetri })), n);
 }
 
-/** By revenue (qty × price of each line); count = lines. Share is of all line revenue. */
+/**
+ * Splits `total` over `weights` in integer tetri, proportionally; the leftover tetri go to the largest
+ * remainders (ties: earlier line first), so the parts always add up to `total`.
+ */
+export function allocateTetri(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return weights.map(() => 0);
+  const T = BigInt(total), S = BigInt(sum);
+  const parts = weights.map((w) => Number((T * BigInt(w)) / S));
+  const rems = weights.map((w, i) => ({ i, r: (T * BigInt(w)) % S }));
+  rems.sort((a, b) => (a.r === b.r ? a.i - b.i : a.r > b.r ? -1 : 1));
+  let left = total - parts.reduce((a, b) => a + b, 0);
+  for (const { i } of rems) {
+    if (left <= 0) break;
+    parts[i] += 1;
+    left -= 1;
+  }
+  return parts;
+}
+
+/**
+ * By revenue; count = lines. Each invoice's total (after discount, VAT as in the customer revenue) is
+ * split over its lines in proportion to qty × price, so product revenue adds up to customer revenue.
+ * Drafts and cancelled invoices are not counted. Share is of all product revenue.
+ */
 export function topProducts(invoices: readonly Invoice[], n: number): TopItem[] {
   const rows: { key: string; name: string; tetri: number }[] = [];
-  for (const inv of validInvoices(invoices)) {
-    for (const l of inv.lines) {
-      const t = lineTotalTetri(l.qty, l.price);
-      if (t !== null && productKey(l.name)) rows.push({ key: productKey(l.name), name: productKey(l.name), tetri: t });
-    }
+  for (const inv of validInvoices(invoices).filter(isSale)) {
+    const lines = inv.lines
+      .map((l) => ({ name: productKey(l.name), t: lineTotalTetri(l.qty, l.price) }))
+      .filter((l): l is { name: string; t: number } => l.t !== null && l.name !== "");
+    const parts = allocateTetri(inv.totalTetri, lines.map((l) => l.t));
+    lines.forEach((l, i) => rows.push({ key: l.name, name: l.name, tetri: parts[i] }));
   }
   return top(rows, n);
 }

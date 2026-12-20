@@ -55,6 +55,8 @@ export function LandingPage({ lang }: { lang: Locale }) {
         {c.nav.skip}
       </a>
 
+      <LangBanner pageLang={lang} hrefs={Object.fromEntries(langLinks.map((l) => [l.lang, l.href])) as Record<Locale, string>} />
+
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur dark:border-slate-800/80 dark:bg-slate-950/85">
         <div className={`${container} flex h-14 items-center justify-between gap-3`}>
           <a
@@ -223,7 +225,6 @@ export function LandingPage({ lang }: { lang: Locale }) {
         <p className={`${container} pb-8 text-sm text-slate-600 dark:text-slate-400`}>{c.footer.rights}</p>
       </footer>
 
-      <LangBanner pageLang={lang} hrefs={Object.fromEntries(langLinks.map((l) => [l.lang, l.href])) as Record<Locale, string>} />
       {ld.map((d, i) => (
         <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(d) }} />
       ))}

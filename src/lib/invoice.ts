@@ -3,7 +3,7 @@
  * quantity is integer thousandths, so no float rounding reaches a total.
  */
 
-import { parseAmount } from "./amountToGeorgianWords";
+import { MAX_AMOUNT_LARI, parseAmount } from "./amountToGeorgianWords";
 
 const QTY_PATTERN = /^(\d{1,6})(?:[.,](\d{1,3}))?$/;
 
@@ -22,13 +22,31 @@ export function priceToTetri(input: string): number | null {
   return tetri > 0 ? tetri : null;
 }
 
-/** Line total in tetri (rounded half up to the tetri). null if qty or price invalid. */
-export function lineTotalTetri(qty: string, price: string): number | null {
+/** Biggest amount an invoice may show, in tetri (999 999 999,99 ₾): the limit of the amount in words. */
+export const MAX_TETRI = MAX_AMOUNT_LARI * 100 + 99;
+
+export type LineIssue = "qty" | "price" | "zero" | "max";
+
+/**
+ * What is wrong with a line's quantity × price, null if nothing: bad quantity, bad price (0 included),
+ * a total that rounds to 0,00 (a line can't cost nothing), or a total above MAX_TETRI.
+ */
+export function lineIssue(qty: string, price: string): LineIssue | null {
   const q = parseQuantity(qty);
+  if (q === null) return "qty";
   const p = priceToTetri(price);
-  if (q === null || p === null) return null;
-  return Math.floor((q * p + 500) / 1000);
+  if (p === null) return "price";
+  const total = Math.floor((q * p + 500) / 1000); // q × p can pass 2^53 (inexact), but then it is far above the limit anyway
+  return total === 0 ? "zero" : total > MAX_TETRI ? "max" : null;
 }
+
+/** Line total in tetri (rounded half up to the tetri). null if lineIssue() finds a problem. */
+export function lineTotalTetri(qty: string, price: string): number | null {
+  return lineIssue(qty, price) === null ? Math.floor((parseQuantity(qty)! * priceToTetri(price)! + 500) / 1000) : null;
+}
+
+/** True if any amount (subtotal, total with VAT…) is above MAX_TETRI: the invoice can't be saved or shown. */
+export const overLimit = (...tetri: number[]) => tetri.some((t) => t > MAX_TETRI);
 
 /** 123456 → "1 234,56" (Georgian style: space thousands, comma decimals). */
 export function formatTetri(tetri: number): string {

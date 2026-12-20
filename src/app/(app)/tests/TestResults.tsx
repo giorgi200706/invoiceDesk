@@ -14,7 +14,7 @@ import {
   INVALID_DECIMAL_CASES,
   VALID_DECIMAL_CASES,
 } from "@/lib/decimalToGeorgianWords.cases";
-import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineTotalTetri, parseDiscountPct, vatTetri } from "@/lib/invoice";
+import { discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineIssue, lineTotalTetri, overLimit, parseDiscountPct, vatTetri } from "@/lib/invoice";
 import {
   DISCOUNT_CASES,
   DISCOUNT_FROM_TOTAL_CASES,
@@ -26,11 +26,13 @@ import {
   INVALID_INVOICE_NUMBER_CASES,
   INVALID_LINE_CASES,
   INVOICE_NUMBER_CASES,
+  LINE_ISSUE_CASES,
   LINE_TOTAL_CASES,
+  OVER_LIMIT_CASES,
 } from "@/lib/invoice.cases";
 import { numberToGeorgianWords } from "@/lib/numberToGeorgianWords";
-import { validateCode, validateEmail, validateIban, validatePhone } from "@/lib/validate";
-import { CODE_CASES, EMAIL_CASES, IBAN_CASES, PHONE_CASES } from "@/lib/validate.cases";
+import { validateCode, validateCodeFree, validateEmail, validateIban, validatePhone, validateUnit } from "@/lib/validate";
+import { CODE_CASES, CODE_FREE_CASES, EMAIL_CASES, IBAN_CASES, PHONE_CASES, UNIT_CASES } from "@/lib/validate.cases";
 
 const verdict = (err: string) => (err ? "არასწორი" : "სწორი");
 const asExpected = <T,>(cases: ReadonlyArray<readonly [T, boolean]>) =>
@@ -43,6 +45,9 @@ import { ROWS, SEARCH_CASES, rowFields } from "@/lib/search.cases";
 import { DEMO_CASES, DEMO_CHECKS } from "@/lib/demoData.cases";
 import { isLogoDataUrl, logoSize } from "@/lib/logo";
 import { LOGO_CHECKS, LOGO_SIZE_CASES, LOGO_URL_CASES } from "@/lib/logo.cases";
+import { formatQty } from "@/lib/formatQty";
+import { FORMAT_QTY_CASES } from "@/lib/formatQty.cases";
+import { COUNTER_CASES, STORED_CASES, counterResult, parseStoredResult } from "@/lib/storedData.cases";
 import { detectLang } from "@/lib/detectLang";
 import { DETECT_LANG_CASES } from "@/lib/detectLang.cases";
 import { layoutInvoice } from "@/lib/invoiceLayout";
@@ -126,7 +131,7 @@ export function TestsHeader() {
   const { t } = useT();
   return (
     <>
-      <Link href="/app/" className="text-sm opacity-60 hover:opacity-100">
+      <Link href="/app/" className="text-sm text-slate-600 dark:text-slate-300 hover:underline">
         {t.testsPage.back}
       </Link>
       <h1 className="text-2xl font-semibold">{t.testsPage.title}</h1>
@@ -157,6 +162,17 @@ export function TestResults() {
         LINE_TOTAL_CASES,
         INVALID_LINE_CASES,
       ),
+    },
+    {
+      title: t.testsPage.suites.formatQty,
+      results: runSuite(formatQty, FORMAT_QTY_CASES, []),
+    },
+    {
+      title: t.testsPage.suites.lineLimits,
+      results: [
+        ...runSuite(([q, p]: readonly [string, string]) => String(lineIssue(q, p)), LINE_ISSUE_CASES, []),
+        ...runSuite((a: readonly number[]) => String(overLimit(...a)), OVER_LIMIT_CASES.map(([a, e]) => [a, String(e)] as const), []),
+      ],
     },
     {
       title: t.testsPage.suites.detectLang,
@@ -234,6 +250,13 @@ export function TestResults() {
       results: runSuite((v: string) => verdict(validatePhone(v)), asExpected(PHONE_CASES), []),
     },
     {
+      title: t.testsPage.suites.codeFreeUnit,
+      results: [
+        ...runSuite(([v, taken]: readonly [string, readonly string[]]) => String(validateCodeFree(v, taken) === ""), CODE_FREE_CASES.map(([i, ok]) => [i, String(ok)] as const), []),
+        ...runSuite((v: string) => String(validateUnit(v) === ""), UNIT_CASES.map(([v, ok]) => [v, String(ok)] as const), []),
+      ],
+    },
+    {
       title: t.testsPage.suites.sanitize,
       results: runSuite(sanitizeAmountInput, SANITIZE_CASES, []),
     },
@@ -293,6 +316,13 @@ export function TestResults() {
       ],
     },
     {
+      title: t.testsPage.suites.stored,
+      results: [
+        ...runSuite(parseStoredResult, STORED_CASES, []),
+        ...runSuite(([c, f]: readonly [number, number]) => String(counterResult(c, f)), COUNTER_CASES.map(([c, f, e]) => [[c, f] as const, String(e)] as const), []),
+      ],
+    },
+    {
       title: t.testsPage.suites.latinToGeorgian,
       results: runSuite(latinToGeorgian, LATIN_TO_GEORGIAN_CASES, []),
     },
@@ -344,7 +374,7 @@ function Summary({ total, failed }: { total: number; failed: number }) {
   return (
     <p
       role="status"
-      className={`rounded-lg px-4 py-3 font-medium text-white ${allPass ? "bg-green-600" : "bg-red-600"}`}
+      className={`rounded-lg px-4 py-3 font-medium text-white ${allPass ? "bg-green-700" : "bg-red-700"}`}
     >
       {allPass
         ? fmt(t.testsPage.allPass, { total })
@@ -352,6 +382,9 @@ function Summary({ total, failed }: { total: number; failed: number }) {
     </p>
   );
 }
+
+/** Georgian test data is marked as such, for screen readers; plain Latin cells are left alone. */
+const ka = (s: string) => (/[\u10A0-\u10FF]/.test(s) ? "ka" : undefined);
 
 function SuiteTable({ suite }: { suite: Suite }) {
   const { t } = useT();
@@ -361,16 +394,22 @@ function SuiteTable({ suite }: { suite: Suite }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">
-        <span className={allPass ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}>
+        <span className={allPass ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
           {allPass ? "✓" : "✗"}
         </span>{" "}
         {suite.title}: {passed} / {suite.results.length}
       </h2>
-      <div className="overflow-x-auto">
+      <div
+        // scrolls sideways inside its own box, so it must be reachable by keyboard
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label={suite.title}
+      >
         <table className="w-full text-left text-sm">
           <thead className="border-b border-black/15 dark:border-white/20">
             <tr>
-              <th className="py-2 pr-3"></th>
+              <th className="py-2 pr-3"><span className="sr-only">{t.testsPage.colResult}</span></th>
               <th className="py-2 pr-3">{t.testsPage.colInput}</th>
               <th className="py-2 pr-3">{t.testsPage.colExpected}</th>
               <th className="py-2">{t.testsPage.colActual}</th>
@@ -383,14 +422,14 @@ function SuiteTable({ suite }: { suite: Suite }) {
                 className={`border-b border-black/5 dark:border-white/10 ${r.pass ? "" : "bg-red-500/15"}`}
               >
                 <td
-                  className={`py-2 pr-3 font-bold ${r.pass ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
+                  className={`py-2 pr-3 font-bold ${r.pass ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}
                   aria-label={r.pass ? t.testsPage.passed : t.testsPage.failed}
                 >
                   {r.pass ? "✓" : "✗"}
                 </td>
-                <td className="whitespace-pre py-2 pr-3 font-mono">{r.input}</td>
-                <td className="py-2 pr-3">{r.expected}</td>
-                <td className="py-2">{r.actual}</td>
+                <td lang={ka(r.input)} className="whitespace-pre py-2 pr-3 font-mono">{r.input}</td>
+                <td lang={ka(r.expected)} className="py-2 pr-3">{r.expected}</td>
+                <td lang={ka(r.actual)} className="py-2">{r.actual}</td>
               </tr>
             ))}
           </tbody>
