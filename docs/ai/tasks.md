@@ -3,7 +3,7 @@
 ## Now
 
 ## Next
-- Portfolio plan (in order): demo video (next session: Claude records it with a browser script, ~20–30 s: dashboard → new invoice → A4 sheet → Save as PDF; MP4 for LinkedIn, GIF for the README) → LinkedIn post (draft ready, user posts it with the video) → AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → custom domain → real users.
+- Portfolio plan (in order): LinkedIn post (draft ready, user posts it with the video) → AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → custom domain → real users.
 - User feedback on the invoice prototype.
 
 ## Backlog
