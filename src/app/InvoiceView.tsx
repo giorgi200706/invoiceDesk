@@ -108,7 +108,11 @@ function Rows({ lines, from, rows }: { lines: Line[]; from: number; rows: number
   );
 }
 
-function BrandBar({ size = 22 }: { size?: number }) {
+/** With the seller's logo it takes the place of the Invoice Desk mark; the footer keeps "made with Invoice Desk". */
+function BrandBar({ size = 22, logo }: { size?: number; logo?: string }) {
+  if (logo)
+    // eslint-disable-next-line @next/next/no-img-element -- a small data URL, nothing to optimise
+    return <img src={logo} alt="" className="inv-logo w-auto max-w-[50mm] object-contain" style={{ maxHeight: size > 20 ? "16mm" : "8mm" }} />;
   return (
     <span className="inline-flex items-center gap-1.5">
       <LogoMark size={size} />
@@ -333,7 +337,7 @@ function Totals({ inv }: { inv: Invoice }) {
 
 /** The invoice: fixed A4 sheets (210x297 mm), the only thing that prints. Georgian only. */
 /** `decorative`: used as a picture on the landing page, so the title is not a heading. */
-export function InvoiceView({ inv, style = "color", decorative = false }: { inv: Invoice; style?: InvoiceStyle; decorative?: boolean }) {
+export function InvoiceView({ inv, style = "color", decorative = false, logo }: { inv: Invoice; style?: InvoiceStyle; decorative?: boolean; logo?: string }) {
   const Title = decorative ? "div" : "h1";
   const [y, m, d] = inv.date.split("-");
   const date = `${d}.${m}.${y}`;
@@ -353,7 +357,7 @@ export function InvoiceView({ inv, style = "color", decorative = false }: { inv:
                 <>
                   <header className="mb-5 flex items-start justify-between">
                     <div>
-                      <BrandBar />
+                      <BrandBar logo={logo} />
                       <Title className="mt-3 text-[28px] font-bold leading-none tracking-tight">ინვოისი</Title>
                       {inv.corrects && <div className="mt-1 text-[11px]">ცვლის გაუქმებულ ინვოისს № {inv.corrects}</div>}
                       {inv.cancelledOn && (
@@ -376,7 +380,7 @@ export function InvoiceView({ inv, style = "color", decorative = false }: { inv:
                 </>
               ) : (
                 <header className="mb-4 flex items-center justify-between border-b pb-2" style={{ borderColor: "var(--inv-line)" }}>
-                  <BrandBar size={18} />
+                  <BrandBar size={18} logo={logo} />
                   <div className="text-[11px]">
                     <span className="font-bold">ინვოისი</span> № {inv.number}
                   </div>

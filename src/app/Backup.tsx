@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useT } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n";
 import { formatDisplayDate } from "@/lib/calendar";
-import { daysSince, needsBackup, parseBackup, toWorkbook, fromWorkbook, type Skipped, type WorkbookError } from "@/lib/backup";
+import { daysSince, keepLogo, needsBackup, parseBackup, toWorkbook, fromWorkbook, type Skipped, type WorkbookError } from "@/lib/backup";
 import { toCsv } from "@/lib/csv";
 import { type Data, markBackedUp, newId, openDemo, replaceAll, todayIso, useData, useLastBackup } from "./store";
 
@@ -84,6 +84,7 @@ export function OpenSaved({ data, primary, onRestored }: { data: Data; primary?:
     } else {
       const sheets = await (await import("@/lib/xlsx")).readXlsx(bytes);
       r = sheets ? fromWorkbook(sheets, newId) : { error: "notBackup" };
+      if (!("error" in r)) r = { ...r, data: keepLogo(r.data, data) };
     }
     if ("error" in r) setNote({ ok: false, text: b.errors[r.error] });
     else setPending(r);

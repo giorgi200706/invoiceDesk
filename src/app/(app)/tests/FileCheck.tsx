@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { type Dict, fmt } from "@/i18n";
+import { useT } from "@/i18n/LanguageProvider";
 import { amountToGeorgianWords } from "@/lib/amountToGeorgianWords";
 import { decimalToGeorgianWords } from "@/lib/decimalToGeorgianWords";
 import { type DiffPart, diffText } from "@/lib/textDiff";
+
+type FileText = Dict["testsPage"]["file"];
 
 type Row = {
   number: string;
@@ -28,7 +32,7 @@ const asText = (v: unknown) => (typeof v === "string" || typeof v === "number" ?
  *   {amount, georgian} → amountToGeorgianWords ("… ლარი და … თეთრი")
  *   {number, georgian} → decimalToGeorgianWords ("… მთელი … მეასედი")
  */
-function checkEntry(entry: unknown): Row {
+function checkEntry(entry: unknown, f: FileText): Row {
   const e = (entry ?? {}) as { amount?: unknown; number?: unknown; georgian?: unknown };
   const isAmount = e.amount !== undefined;
   const number = asText(isAmount ? e.amount : e.number);
@@ -41,9 +45,7 @@ function checkEntry(entry: unknown): Row {
     computed = toWords(number);
   } catch {
     ok = false;
-    computed = number
-      ? "შეცდომა: რიცხვი ვერ წავიკითხე"
-      : 'შეცდომა: ველი "amount" ან "number" აკლია';
+    computed = number ? f.unreadable : f.missingField;
   }
   const pass = ok && fromFile !== "" && normalize(fromFile) === normalize(computed);
   const diff = ok && !pass ? diffText(normalize(fromFile), computed) : null;
@@ -52,6 +54,8 @@ function checkEntry(entry: unknown): Row {
 
 // Upload a JSON array of {amount|number, georgian} and compare each entry with our function.
 export function FileCheck() {
+  const { t } = useT();
+  const f = t.testsPage.file;
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
@@ -64,9 +68,9 @@ export function FileCheck() {
     try {
       const data: unknown = JSON.parse(await file.text());
       if (!Array.isArray(data)) throw new Error("not an array");
-      setRows(data.map(checkEntry));
+      setRows(data.map((e) => checkEntry(e, f)));
     } catch {
-      setError('ფაილი არ არის სწორი JSON მასივი: [{ "amount": 0.01, "georgian": "…" }] ან [{ "number": "…", "georgian": "…" }]');
+      setError(f.badJson);
     }
   }
 
@@ -75,10 +79,10 @@ export function FileCheck() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">ფაილის შემოწმება (JSON)</h2>
+      <h2 className="text-lg font-semibold">{f.title}</h2>
       <label className="flex w-fit cursor-pointer items-center gap-3 rounded-lg border border-black/15 px-4 py-2 text-sm hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
-        <span>ფაილის ატვირთვა</span>
-        <span className="opacity-60">{fileName || "არჩეული არ არის"}</span>
+        <span>{f.upload}</span>
+        <span className="opacity-60">{fileName || f.none}</span>
         <input
           type="file"
           accept=".json,application/json"
@@ -99,24 +103,24 @@ export function FileCheck() {
       {rows && (
         <>
           <div role="status" className="grid grid-cols-3 gap-2 text-center font-medium">
-            <p className="rounded-lg bg-black/5 px-3 py-3 dark:bg-white/10">სულ: {rows.length}</p>
-            <p className="rounded-lg bg-green-600 px-3 py-3 text-white">✓ სწორი: {green}</p>
-            <p className="rounded-lg bg-red-600 px-3 py-3 text-white">✗ არასწორი: {red}</p>
+            <p className="rounded-lg bg-black/5 px-3 py-3 dark:bg-white/10">{fmt(f.total, { n: rows.length })}</p>
+            <p className="rounded-lg bg-green-600 px-3 py-3 text-white">{fmt(f.right, { n: green })}</p>
+            <p className="rounded-lg bg-red-600 px-3 py-3 text-white">{fmt(f.wrong, { n: red })}</p>
           </div>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <span>განსხვავება:</span>
-            <span className={EXTRA_CLASS}>ზედმეტია ფაილში</span>
-            <span className={MISSING_CLASS}>აკლია ფაილს</span>
+            <span>{f.diff}</span>
+            <span className={EXTRA_CLASS}>{f.extra}</span>
+            <span className={MISSING_CLASS}>{f.missing}</span>
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-black/15 dark:border-white/20">
                 <tr>
                   <th className="py-2 pr-3"></th>
-                  <th className="py-2 pr-3">რიცხვი / თანხა</th>
-                  <th className="py-2 pr-3">ფაილში</th>
-                  <th className="py-2 pr-3">ჩვენი ფუნქცია</th>
-                  <th className="py-2">განსხვავება</th>
+                  <th className="py-2 pr-3">{f.colNumber}</th>
+                  <th className="py-2 pr-3">{f.colFile}</th>
+                  <th className="py-2 pr-3">{f.colOurs}</th>
+                  <th className="py-2">{f.colDiff}</th>
                 </tr>
               </thead>
               <tbody>
@@ -127,7 +131,7 @@ export function FileCheck() {
                   >
                     <td
                       className={`py-2 pr-3 font-bold ${r.pass ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
-                      aria-label={r.pass ? "სწორი" : "არასწორი"}
+                      aria-label={r.pass ? f.ok : f.notOk}
                     >
                       {r.pass ? "✓" : "✗"}
                     </td>
@@ -148,15 +152,16 @@ export function FileCheck() {
 
 /** Shows one diff; a changed space is drawn as "␣" so it can be seen. */
 function Diff({ parts }: { parts: DiffPart[] }) {
+  const { t } = useT();
   return (
     <span>
       {parts.map((p, i) => {
         if (p.type === "same") return <span key={i}>{p.text}</span>;
         const text = p.text.replace(/ /g, "␣");
         return p.type === "extra" ? (
-          <del key={i} className={EXTRA_CLASS} title="ზედმეტია ფაილში">{text}</del>
+          <del key={i} className={EXTRA_CLASS} title={t.testsPage.file.extra}>{text}</del>
         ) : (
-          <ins key={i} className={MISSING_CLASS} title="აკლია ფაილს">{text}</ins>
+          <ins key={i} className={MISSING_CLASS} title={t.testsPage.file.missing}>{text}</ins>
         );
       })}
     </span>

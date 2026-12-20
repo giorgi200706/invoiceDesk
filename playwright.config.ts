@@ -6,9 +6,10 @@ export default defineConfig({
   testMatch: "*.e2e.ts",
   timeout: 60_000,
   reporter: [["list"], ["html", { open: "never" }]],
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: "http://localhost:3000",
-    // shortcut: uses the installed Google Chrome, no Playwright browser download; switch to bundled Chromium for CI.
+    // Installed Google Chrome (GitHub's ubuntu runners have it too), so no Playwright browser download.
     ...devices["Desktop Chrome"],
     channel: "chrome",
     acceptDownloads: true,

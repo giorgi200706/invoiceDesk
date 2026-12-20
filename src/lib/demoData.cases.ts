@@ -4,6 +4,7 @@
  */
 import { generateDemoData } from "./demoData";
 import { discountTetri, lineTotalTetri } from "./invoice";
+import { isDraft, statusOf } from "./invoiceStatus";
 import { validateCode, validateIban } from "./validate";
 
 export const DEMO_TODAY = "2026-12-11";
@@ -48,6 +49,15 @@ export const DEMO_CHECKS: Record<string, () => string> = {
   "some clients buy once, some are regulars (≥ 30 invoices)": () => {
     const n = (c: string) => D.invoices.filter((i) => i.buyer.code === c).length;
     return `${D.customers.some((c) => n(c.code) === 1)} ${D.customers.some((c) => n(c.code) >= 30)}`;
+  },
+  "has 3 recent drafts, 2 cancelled with a reason, 6 unpaid issued, older ones paid": () => {
+    const st = (k: string) => D.invoices.filter((i) => statusOf(i) === k);
+    const recent = [...D.invoices].sort((a, b) => (a.number < b.number ? 1 : -1)).slice(0, 3);
+    return String(
+      st("draft").length === 3 && recent.every(isDraft) &&
+        st("cancelled").length === 2 && st("cancelled").every((i) => i.cancelReason) &&
+        st("unpaid").length === 6 && st("paid").length > 150,
+    );
   },
   "same seed → same data": () =>
     String(JSON.stringify(generateDemoData(DEMO_TODAY)) === JSON.stringify(D)),

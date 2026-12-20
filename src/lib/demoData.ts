@@ -24,6 +24,7 @@ type Line = { name: string; unit: string; qty: string; price: string };
 type Invoice = {
   number: string; date: string; seller: Party; buyer: Party; lines: Line[];
   totalTetri: number; discountPct?: number; subtotalTetri?: number; note: string; paidOn?: string;
+  status?: "draft"; cancelledOn?: string; cancelReason?: string;
 };
 export type DemoData = {
   seller: Party; customers: Party[]; products: Product[]; invoices: Invoice[]; counter: number;
@@ -275,6 +276,22 @@ export function generateDemoData(today: string, seed = 42): DemoData {
       ...(paidOn <= today ? { paidOn } : {}),
     });
   }
+
+  // Statuses (ADR-23/24), picked by position so the random sequence above is unchanged:
+  // newest 3 are drafts, the 6 before them wait for payment, two older ones are cancelled.
+  const n = invoices.length;
+  const REASONS = ["კლიენტმა უარი თქვა შეკვეთაზე", "შეცდომით მითითებული რაოდენობა"];
+  invoices.forEach((inv, k) => {
+    if (k >= n - 3) {
+      delete inv.paidOn;
+      inv.status = "draft";
+    } else if (k >= n - 9) delete inv.paidOn;
+    else if (k === Math.floor(n * 0.55) || k === Math.floor(n * 0.82)) {
+      delete inv.paidOn;
+      inv.cancelledOn = addDays(inv.date, 1);
+      inv.cancelReason = REASONS[k === Math.floor(n * 0.55) ? 0 : 1];
+    }
+  });
 
   return { seller, customers, products, invoices: invoices.reverse(), counter };
 }

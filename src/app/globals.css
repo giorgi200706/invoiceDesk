@@ -72,7 +72,9 @@ html[data-invoice-style="plain"] .inv-thead { border-bottom: 1.5px solid #000; }
 .inv-stamp { filter: var(--inv-filter); }
 /* Black & white: logos, stamp and signature are colored SVGs, so turn every drawing grey. */
 .invoice-sheet[data-style="plain"] svg,
-html[data-invoice-style="plain"] .invoice-sheet svg { filter: grayscale(1); }
+html[data-invoice-style="plain"] .invoice-sheet svg,
+.invoice-sheet[data-style="plain"] .inv-logo,
+html[data-invoice-style="plain"] .invoice-sheet .inv-logo { filter: grayscale(1); }
 
 /* App invoice view on narrow screens: whole sheet scaled to the width (FitToWidth); never when printing. */
 .invoice-fit .invoice-root { zoom: var(--fit, 1); }

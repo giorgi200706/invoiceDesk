@@ -3,20 +3,19 @@
 ## Now
 
 ## Next
-- Portfolio plan (in order): AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → custom domain → real users.
+- Portfolio plan (in order): demo video/GIF for the README → AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → custom domain → real users.
 - User feedback on the invoice prototype.
 
 ## Backlog
 - Business analytics (user's ideas): returning vs one-time clients, client/product "drivers" (share of revenue, Pareto), products bought together, seasonality, clients who stopped buying. Demo data already has these patterns.
 - Later: a backend + accounts (sync between devices).
 - VAT follow-ups (ADR-27): 0% / VAT-free products, credit notes if VAT payers need them; landing/FAQ line about VAT (say it is not the rs.ge tax invoice).
-- Logo on the invoice. Demo data with a few drafts/cancelled invoices.
-- From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name. From the QA report: `/words` and `/tests` pages are Georgian-only; on a failed save, highlight and focus the bad invoice line.
+- From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name. From the QA report: on a failed save, highlight and focus the bad invoice line.
 - Send with the PDF attached (ADR-29 follow-ups): in-browser PDF + phone Share sheet; direct Gmail sending needs a backend. "Sent on" date and reminder e-mails, with due dates.
-- Georgian web font: Geist has no Georgian glyphs, Georgian text uses the system font.
-- Maybe: redirect page for the old `/en/` address (404 since ADR-20); install hint for Safari/iPhone (no install prompt there).
+- Maybe: install hint for Safari/iPhone (no install prompt there).
 
 ## Done
+- 2026-12-20 (portfolio polish): README updated (live link fixed, new screenshots, test counts, features); Playwright tests in CI before deploy; `InvoiceApp.tsx` split into `src/app/invoice/`; seller logo on the invoice (ADR-30); `/tests` translated, `/words` text stays Georgian (ADR-31); `/en/` redirects to `/`; demo has drafts, cancelled and unpaid invoices. Georgian font (Noto Sans Georgian) was already in place.
 - 2026-12-18: "Send to client" (ADR-29): after Save as PDF (or by its button) Gmail / the mail app opens with the client address, subject and Georgian text; the user attaches the PDF. A missing address is typed there and saved on the customer.
 - 2026-12-18: Playwright browser tests (ADR-28): `npm run e2e`, 30 tests for the backup QA plan (A–F); fixed the missing "Your work is back." after a restore from the welcome card.
 - 2026-12-18: VAT 18% (ADR-27): seller "VAT payer" checkbox, prices include VAT by default or VAT on top per invoice, VAT rows on the form and sheet, "დღგ-ს გადამხდელი" by the seller code, VAT in backups (JSON, Excel, CSV). Needed: Georgian VAT payers couldn't use the tool without it.

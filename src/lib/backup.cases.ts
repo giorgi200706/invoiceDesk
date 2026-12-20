@@ -2,7 +2,7 @@
  * Checks for backup: JSON, Excel workbook mapping, CSV (Vitest + /tests). Each check returns a short string, compared with the expected value.
  */
 import type { Data } from "../app/store";
-import { fromWorkbook, invoicesTable, makeBackup, needsBackup, parseBackup, SHEET, toWorkbook } from "./backup";
+import { fromWorkbook, invoicesTable, keepLogo, makeBackup, needsBackup, parseBackup, SHEET, toWorkbook } from "./backup";
 import { parseCsv, toCsv } from "./csv";
 import { generateDemoData } from "./demoData";
 import { priceToTetri } from "./invoice";
@@ -16,6 +16,8 @@ const DV: Data = {
     n === 0 ? { ...i, vatTetri: 1800, vatIncluded: false, totalTetri: i.totalTetri + 1800 } : n === 1 ? { ...i, vatTetri: 1525, vatIncluded: true } : i,
   ),
 };
+const LOGO = "data:image/png;base64,iVBORw0KGgo=";
+const DL: Data = { ...D, seller: { ...D.seller!, logo: LOGO } };
 const json = (x: unknown) => JSON.stringify(x);
 let n = 0;
 const id = () => `id-${++n}`;
@@ -69,6 +71,16 @@ export const BACKUP_CHECKS: Record<string, () => string> = {
   "backup round trip keeps VAT": () => {
     const r = parseBackup(json(makeBackup(DV, "2026-12-11")));
     return "error" in r ? r.error : String(json(r.data) === json(DV));
+  },
+  "backup round trip keeps the logo": () => {
+    const r = parseBackup(json(makeBackup(DL, "2026-12-11")));
+    return "error" in r ? r.error : String(json(r.data) === json(DL));
+  },
+  "backup with a non-image logo": () => broken((d) => ((d.seller as { logo?: string }).logo = "javascript:alert(1)")),
+  "Excel file has no logo; opening it keeps the app's logo": () => {
+    const r = fromWorkbook(asRead(DL), id);
+    if ("error" in r) return r.error;
+    return String(!r.data.seller!.logo && keepLogo(r.data, DL).seller!.logo === LOGO && keepLogo(r.data, D).seller!.logo === undefined);
   },
   "invoice with a text VAT": () => broken((d) => ((d.invoices as Record<string, unknown>[])[0].vatTetri = "18")),
   "not JSON": () => err("hello"),
@@ -158,6 +170,9 @@ export const BACKUP_CASES: ReadonlyArray<readonly [string, string]> = [
   ["CSV starts with a BOM for Excel", "true"],
   ["backup round trip keeps every record", "true"],
   ["backup round trip keeps VAT", "true"],
+  ["backup round trip keeps the logo", "true"],
+  ["backup with a non-image logo", "broken"],
+  ["Excel file has no logo; opening it keeps the app's logo", "true"],
   ["invoice with a text VAT", "broken"],
   ["not JSON", "notJson"],
   ["another app's JSON", "notBackup"],

@@ -6,6 +6,7 @@
 
 import type { Data, Invoice, Party, Product } from "../app/store";
 import { lineTotalTetri, parseQuantity, priceToTetri, tetriToAmountString } from "./invoice";
+import { isLogoDataUrl } from "./logo";
 import type { Cell, Sheet } from "./xlsx";
 import { counterOf, statusOf } from "./invoiceStatus";
 import {
@@ -44,7 +45,8 @@ const partyOk = (p: unknown): p is Party =>
   isObj(p) &&
   (p.kind === "company" || p.kind === "person") &&
   strings(p, ["id", "name", "code", "address", "phone", "email", "iban"], ["createdAt"]) &&
-  (p.vatPayer === undefined || typeof p.vatPayer === "boolean");
+  (p.vatPayer === undefined || typeof p.vatPayer === "boolean") &&
+  (p.logo === undefined || isLogoDataUrl(p.logo));
 
 const productOk = (p: unknown): p is Product => isObj(p) && strings(p, ["id", "name", "unit", "price"], ["createdAt"]);
 
@@ -112,6 +114,10 @@ export const invoicesTable = (invoices: readonly Invoice[]): string[][] => [
 ];
 
 // ---------- Excel workbook (ADR-26) ----------
+
+/** The Excel file has no logo (a cell holds 32 767 characters, a logo ~80 000). Opening it keeps the logo already in the app. */
+export const keepLogo = (opened: Data, current: Data): Data =>
+  opened.seller && !opened.seller.logo && current.seller?.logo ? { ...opened, seller: { ...opened.seller, logo: current.seller.logo } } : opened;
 
 export const SHEET = { invoices: "Invoices", lines: "Lines", customers: "Customers", products: "Products", me: "My details", data: "_data" } as const;
 const MONEY_COLS = new Set([5, 6, 7, 8]); // subtotal, discount %, total, VAT: real numbers so Excel can sum them

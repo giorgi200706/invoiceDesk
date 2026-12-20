@@ -17,6 +17,7 @@ export type Party = {
   email: string;
   iban: string; // seller's bank account, printed so the client can pay
   vatPayer?: boolean; // seller only: registered for VAT, invoices get VAT 18% (ADR-27)
+  logo?: string; // seller only: small PNG/JPEG data URL printed on the invoice; not copied into invoices (lib/logo.ts)
   createdAt?: string; // YYYY-MM-DD first saved; missing on data saved before this field existed
 };
 

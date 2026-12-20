@@ -41,6 +41,8 @@ import { STATS_ACTUAL, STATS_CASES } from "@/lib/stats.cases";
 import { buildIndex, searchIndex } from "@/lib/search";
 import { ROWS, SEARCH_CASES, rowFields } from "@/lib/search.cases";
 import { DEMO_CASES, DEMO_CHECKS } from "@/lib/demoData.cases";
+import { isLogoDataUrl, logoSize } from "@/lib/logo";
+import { LOGO_CHECKS, LOGO_SIZE_CASES, LOGO_URL_CASES } from "@/lib/logo.cases";
 import { detectLang } from "@/lib/detectLang";
 import { DETECT_LANG_CASES } from "@/lib/detectLang.cases";
 import { layoutInvoice } from "@/lib/invoiceLayout";
@@ -54,7 +56,10 @@ import { DIFF_CASES } from "@/lib/textDiff.cases";
 import { parseCsv } from "@/lib/csv";
 import { BACKUP_CASES, BACKUP_CHECKS, CSV_PARSE_CASES } from "@/lib/backup.cases";
 import { XLSX_CASES, XLSX_CHECKS } from "@/lib/xlsx.cases";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { fmt } from "@/i18n";
+import { useT } from "@/i18n/LanguageProvider";
 import { INVALID_CASES, VALID_CASES } from "@/lib/numberToGeorgianWords.cases";
 
 type Result = { input: string; expected: string; actual: string; pass: boolean };
@@ -117,19 +122,32 @@ function useXlsxResults(): Result[] {
   return results;
 }
 
+export function TestsHeader() {
+  const { t } = useT();
+  return (
+    <>
+      <Link href="/app/" className="text-sm opacity-60 hover:opacity-100">
+        {t.testsPage.back}
+      </Link>
+      <h1 className="text-2xl font-semibold">{t.testsPage.title}</h1>
+    </>
+  );
+}
+
 export function TestResults() {
+  const { t } = useT();
   const xlsxResults = useXlsxResults();
   const suites: Suite[] = [
     {
-      title: "თანხა სიტყვებით (ლარი და თეთრი)",
+      title: t.testsPage.suites.amount,
       results: runSuite(amountToGeorgianWords, VALID_AMOUNT_CASES, INVALID_AMOUNT_CASES),
     },
     {
-      title: "ათწილადი სიტყვებით (მთელი და მეასედი)",
+      title: t.testsPage.suites.decimal,
       results: runSuite(decimalToGeorgianWords, VALID_DECIMAL_CASES, INVALID_DECIMAL_CASES),
     },
     {
-      title: "ინვოისის ხაზის ჯამი (რაოდენობა × ფასი)",
+      title: t.testsPage.suites.lineTotal,
       results: runSuite(
         ([q, p]: readonly [string, string]) => {
           const t = lineTotalTetri(q, p);
@@ -141,7 +159,7 @@ export function TestResults() {
       ),
     },
     {
-      title: "ენის ამოცნობა (შენახული → ბრაუზერის ენა → სასაათო სარტყელი)",
+      title: t.testsPage.suites.detectLang,
       results: runSuite(
         (label: string) => detectLang(DETECT_LANG_CASES.find(([l]) => l === label)![1]),
         DETECT_LANG_CASES.map(([label, , want]) => [label, want] as const),
@@ -149,7 +167,7 @@ export function TestResults() {
       ),
     },
     {
-      title: "ინვოისის გვერდები (A4: 10 ხაზი / 22 + 18, მაქს. 40)",
+      title: t.testsPage.suites.layout,
       results: runSuite(
         (n: number) => layoutInvoice(n).pages.map((p) => `${p.from}+${p.rows}`).join(" | "),
         LAYOUT_CASES.map(([n, pages]) => [n, pages.map(([f, r]) => `${f}+${r}`).join(" | ")] as const),
@@ -157,7 +175,7 @@ export function TestResults() {
       ),
     },
     {
-      title: "ფასდაკლება (ნებისმიერი %)",
+      title: t.testsPage.suites.discount,
       results: runSuite(
         ([sub, pct]: readonly [number, number]) => formatTetri(discountTetri(sub, pct)),
         DISCOUNT_CASES,
@@ -165,7 +183,7 @@ export function TestResults() {
       ),
     },
     {
-      title: "ფასდაკლება შეთანხმებული ჯამიდან",
+      title: t.testsPage.suites.discountFromTotal,
       results: runSuite(
         ([sub, agreed]: readonly [number, number]) => {
           const { discount, pct } = discountFromTotal(sub, agreed);
@@ -176,7 +194,7 @@ export function TestResults() {
       ),
     },
     {
-      title: "დღგ 18% (ფასში შედის / ზემოდან)",
+      title: t.testsPage.suites.vat,
       results: runSuite(
         ([amount, included]: readonly [number, boolean]) => formatTetri(vatTetri(amount, included)),
         VAT_CASES,
@@ -184,11 +202,11 @@ export function TestResults() {
       ),
     },
     {
-      title: "ფასდაკლების % ველი",
+      title: t.testsPage.suites.discountPct,
       results: runSuite((input: string) => String(parseDiscountPct(input)), PARSE_DISCOUNT_PCT_CASES, []),
     },
     {
-      title: "ინვოისის ნომერი (თარიღი-ნომერი)",
+      title: t.testsPage.suites.invoiceNumber,
       results: runSuite(
         ([d, n]: readonly [string, number]) => invoiceNumber(d, n),
         INVOICE_NUMBER_CASES,
@@ -196,15 +214,15 @@ export function TestResults() {
       ),
     },
     {
-      title: "ველების შემოწმება: ელ-ფოსტა",
+      title: t.testsPage.suites.email,
       results: runSuite((v: string) => verdict(validateEmail(v)), asExpected(EMAIL_CASES), []),
     },
     {
-      title: "ველების შემოწმება: IBAN (GE, საკონტროლო ციფრები)",
+      title: t.testsPage.suites.iban,
       results: runSuite((v: string) => verdict(validateIban(v)), asExpected(IBAN_CASES), []),
     },
     {
-      title: "ველების შემოწმება: საიდ. კოდი / პირადი ნომერი",
+      title: t.testsPage.suites.code,
       results: runSuite(
         ([v, k]: readonly [string, "company" | "person"]) => verdict(validateCode(v, k)),
         asExpected(CODE_CASES),
@@ -212,15 +230,15 @@ export function TestResults() {
       ),
     },
     {
-      title: "ველების შემოწმება: ტელეფონი",
+      title: t.testsPage.suites.phone,
       results: runSuite((v: string) => verdict(validatePhone(v)), asExpected(PHONE_CASES), []),
     },
     {
-      title: "შეყვანის ფილტრი (მინუსი და ასოები იშლება)",
+      title: t.testsPage.suites.sanitize,
       results: runSuite(sanitizeAmountInput, SANITIZE_CASES, []),
     },
     {
-      title: "კალკულატორი (შედეგი ჩასმამდე)",
+      title: t.testsPage.suites.calc,
       results: runSuite(
         (expr: string) => {
           const r = calcToText(expr);
@@ -232,7 +250,7 @@ export function TestResults() {
       ),
     },
     {
-      title: "კალენდარი: თარიღის ჩვენება (ka / en / ru)",
+      title: t.testsPage.suites.calendarDisplay,
       results: runSuite(
         ([iso, locale]: readonly [string, "ka" | "en" | "ru"]) => formatDisplayDate(iso, locale),
         DISPLAY_CASES.map(([iso, locale, out]) => [[iso, locale] as const, out] as const),
@@ -240,7 +258,7 @@ export function TestResults() {
       ),
     },
     {
-      title: "კალენდარი: თარიღის შემოწმება და თვის დღეები",
+      title: t.testsPage.suites.calendarValid,
       results: [
         ...runSuite((iso: string) => String(isValidIso(iso)), VALID_ISO_CASES.map(([iso, ok]) => [iso, String(ok)] as const), []),
         ...runSuite(
@@ -251,11 +269,11 @@ export function TestResults() {
       ],
     },
     {
-      title: "დაფა: კვირები, კვარტლები, ჯამები",
+      title: t.testsPage.suites.stats,
       results: runSuite((id: string) => STATS_ACTUAL[id](), STATS_CASES, []),
     },
     {
-      title: "ავტოშევსება: ძებნა სახელით ან კოდით",
+      title: t.testsPage.suites.search,
       results: runSuite(
         (q: string) => searchIndex(searchIdx, q).map((m) => m.item.name).join(", ") || "∅",
         SEARCH_CASES.map(([q, names]) => [q, names.join(", ") || "∅"] as const),
@@ -263,19 +281,27 @@ export function TestResults() {
       ),
     },
     {
-      title: "სადემონსტრაციო მონაცემები (ბოსტნეულის მოვაჭრე)",
+      title: t.testsPage.suites.demo,
       results: runSuite((name: string) => DEMO_CHECKS[name](), DEMO_CASES, []),
     },
     {
-      title: "ლათინური → ქართული (კლავიატურა)",
+      title: t.testsPage.suites.logo,
+      results: [
+        ...runSuite(([w, h]: readonly [number, number]) => JSON.stringify(logoSize(w, h)), LOGO_SIZE_CASES, []),
+        ...runSuite((u: string) => String(isLogoDataUrl(u)), LOGO_URL_CASES.map(([u, ok]) => [u, String(ok)] as const), []),
+        ...runSuite((name: string) => LOGO_CHECKS[name](), Object.keys(LOGO_CHECKS).map((k) => [k, "true"] as const), []),
+      ],
+    },
+    {
+      title: t.testsPage.suites.latinToGeorgian,
       results: runSuite(latinToGeorgian, LATIN_TO_GEORGIAN_CASES, []),
     },
     {
-      title: "ქართული → ლათინური",
+      title: t.testsPage.suites.georgianToLatin,
       results: runSuite(georgianToLatin, GEORGIAN_TO_LATIN_CASES, []),
     },
     {
-      title: "ტექსტების შედარება ([+ზედმეტი] [-აკლია])",
+      title: t.testsPage.suites.diff,
       results: runSuite(
         ([checked, correct]: readonly [string, string]) => diffToMarkup(checked, correct),
         DIFF_CASES,
@@ -283,15 +309,15 @@ export function TestResults() {
       ),
     },
     {
-      title: "სარეზერვო ასლი: JSON აღდგენა, CSV, შეხსენება",
+      title: t.testsPage.suites.backup,
       results: [
         ...runSuite((input: string) => JSON.stringify(parseCsv(input)), CSV_PARSE_CASES, []),
         ...runSuite((name: string) => BACKUP_CHECKS[name](), BACKUP_CASES, []),
       ],
     },
-    { title: "Excel ფაილი (.xlsx): ჩაწერა და წაკითხვა", results: xlsxResults },
+    { title: t.testsPage.suites.xlsx, results: xlsxResults },
     {
-      title: "რიცხვი სიტყვებით (1–1000)",
+      title: t.testsPage.suites.number,
       results: runSuite(numberToGeorgianWords, VALID_CASES, INVALID_CASES),
     },
   ];
@@ -313,6 +339,7 @@ export function TestResults() {
 }
 
 function Summary({ total, failed }: { total: number; failed: number }) {
+  const { t } = useT();
   const allPass = failed === 0;
   return (
     <p
@@ -320,13 +347,14 @@ function Summary({ total, failed }: { total: number; failed: number }) {
       className={`rounded-lg px-4 py-3 font-medium text-white ${allPass ? "bg-green-600" : "bg-red-600"}`}
     >
       {allPass
-        ? `✓ ყველა ტესტი წარმატებულია: ${total} / ${total}`
-        : `✗ ჩავარდა ${failed} ტესტი ${total}-დან`}
+        ? fmt(t.testsPage.allPass, { total })
+        : fmt(t.testsPage.someFail, { failed, total })}
     </p>
   );
 }
 
 function SuiteTable({ suite }: { suite: Suite }) {
+  const { t } = useT();
   const passed = suite.results.filter((r) => r.pass).length;
   const allPass = passed === suite.results.length;
 
@@ -343,9 +371,9 @@ function SuiteTable({ suite }: { suite: Suite }) {
           <thead className="border-b border-black/15 dark:border-white/20">
             <tr>
               <th className="py-2 pr-3"></th>
-              <th className="py-2 pr-3">შეყვანა</th>
-              <th className="py-2 pr-3">მოსალოდნელი</th>
-              <th className="py-2">მიღებული</th>
+              <th className="py-2 pr-3">{t.testsPage.colInput}</th>
+              <th className="py-2 pr-3">{t.testsPage.colExpected}</th>
+              <th className="py-2">{t.testsPage.colActual}</th>
             </tr>
           </thead>
           <tbody>
@@ -356,7 +384,7 @@ function SuiteTable({ suite }: { suite: Suite }) {
               >
                 <td
                   className={`py-2 pr-3 font-bold ${r.pass ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
-                  aria-label={r.pass ? "passed" : "failed"}
+                  aria-label={r.pass ? t.testsPage.passed : t.testsPage.failed}
                 >
                   {r.pass ? "✓" : "✗"}
                 </td>
