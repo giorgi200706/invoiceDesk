@@ -12,6 +12,8 @@
 
 **[Live site](https://giorgi200706.github.io/invoiceDesk/)** · **[Try the demo](https://giorgi200706.github.io/invoiceDesk/app/?lang=en&demo=1#dashboard)** (a sample business with a year of invoices; your own data is not touched)
 
+![Making an invoice in Invoice Desk: pick a client, add products, 10% discount, save, issue, and the A4 sheet with the amount in Georgian words](docs/screenshots/demo.gif)
+
 ![Landing page](docs/screenshots/landing.png)
 
 | Dashboard (demo data) | The A4 invoice it prints |
