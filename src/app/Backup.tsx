@@ -62,7 +62,8 @@ type Pending = { data: Data; exportedAt: string; skipped: Skipped[] };
 type Note = { ok: boolean; text: string };
 
 /** "Open saved file" button + hidden input + result note + confirm step. Shared by the My data card and the welcome card. */
-export function OpenSaved({ data, primary }: { data: Data; primary?: boolean }) {
+/** onRestored: the caller may unmount this (welcome card), so it shows the success itself. */
+export function OpenSaved({ data, primary, onRestored }: { data: Data; primary?: boolean; onRestored?: () => void }) {
   const { t, lang } = useT();
   const b = t.app.backup;
   const [pending, setPending] = useState<Pending | null>(null);
@@ -93,6 +94,7 @@ export function OpenSaved({ data, primary }: { data: Data; primary?: boolean }) 
     replaceAll(p.data);
     setPending(null);
     setNote({ ok: true, text: b.restored });
+    onRestored?.();
   };
 
   const sheetName = { customers: t.app.titles.customers, products: t.app.titles.products };
@@ -153,13 +155,15 @@ export function Welcome({ data }: { data: Data }) {
   const b = t.app.backup;
   const KEY = "kvitari-welcome-dismissed";
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(KEY) === "1");
+  const [restored, setRestored] = useState(false);
+  if (restored) return <p role="status" className="text-sm text-green-600 print:hidden">{b.restored}</p>;
   const empty = !data.seller && !data.customers.length && !data.products.length && !data.invoices.length;
   if (dismissed || !empty) return null;
   return (
     <section className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-4 text-blue-900 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-100 print:hidden">
       <h2 className="w-full text-lg font-semibold">{b.welcomeTitle}</h2>
       <p className="w-full text-sm">{b.welcomeText}</p>
-      <OpenSaved data={data} primary />
+      <OpenSaved data={data} primary onRestored={() => setRestored(true)} />
       <button className={btn2} onClick={() => { sessionStorage.setItem(KEY, "1"); setDismissed(true); }}>{b.startFresh}</button>
       <button className="text-sm text-blue-600 hover:underline dark:text-blue-300" onClick={openDemo}>{b.tryDemo}</button>
     </section>

@@ -3,7 +3,7 @@
 ## Now
 
 ## Next
-- Portfolio plan (in order): AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → Playwright e2e + custom domain → real users.
+- Portfolio plan (in order): AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → custom domain → real users.
 - User feedback on the invoice prototype.
 
 ## Backlog
@@ -18,6 +18,7 @@
 
 ## Done
 - 2026-12-18: "Send to client" (ADR-29): after Save as PDF (or by its button) Gmail / the mail app opens with the client address, subject and Georgian text; the user attaches the PDF. A missing address is typed there and saved on the customer.
+- 2026-12-18: Playwright browser tests (ADR-28): `npm run e2e`, 30 tests for the backup QA plan (A–F); fixed the missing "Your work is back." after a restore from the welcome card.
 - 2026-12-18: VAT 18% (ADR-27): seller "VAT payer" checkbox, prices include VAT by default or VAT on top per invoice, VAT rows on the form and sheet, "დღგ-ს გადამხდელი" by the seller code, VAT in backups (JSON, Excel, CSV). Needed: Georgian VAT payers couldn't use the tool without it.
 - 2026-12-18: Backup is one Excel file (ADR-26): save my work / open saved file, editable customers, products and my details, edited invoices refused, welcome card on an empty app. Tested with a file re-saved by real Excel: fixed prices Excel stores as 2.2000000000000002, and a restored demo-mode file being deleted on the next load. 2026-12-18: the user wants Save/Open shown more: "Save / Open" button in the app header on every page, landing feature card and FAQ answer about it.
 - 2026-12-15: Backup (ADR-25): JSON download/restore (replace, safety copy first), invoice list CSV, customers/products CSV export + import with a skipped-row report, reminder banner after 7 days without a backup, ⌘K "Download backup".

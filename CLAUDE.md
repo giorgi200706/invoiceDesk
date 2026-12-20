@@ -11,6 +11,7 @@ Start of every session: read `docs/ai/` (it is short). It holds what the code ca
 - `npm test`: Vitest unit tests
 - `npm run build`: runs the tests first; a red test stops the build
 - `npm run lint`
+- `npm run e2e`: Playwright browser tests (needs Python 3 + openpyxl; reuses or starts the dev server). Report: `npx playwright show-report`
 
 ## Working mode
 The dev-manager / sub-agent delegation rule is global (`~/.claude/CLAUDE.md`). Project specifics:

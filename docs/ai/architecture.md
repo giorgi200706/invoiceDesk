@@ -1,13 +1,14 @@
 # Architecture
 
 ## Stack
-Next.js 16 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS 4, Vitest. npm.
+Next.js 16 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS 4, Vitest, Playwright (browser tests). npm.
 
 ## Structure
 - `src/app/`: routes and UI. Route-specific components live next to their page.
 - `src/lib/`: pure logic (no React), unit-tested with a `*.test.ts` file beside it.
 - `src/landing/`: landing pages (must not import the store or app shell, keeps them light).
 - `src/i18n/`: UI dictionaries.
+- `e2e/`: Playwright browser tests (`*.e2e.ts`, so Vitest skips them) for the QA plan: backup round trips, welcome card, reminder, CSV, ⌘K, widths, `/tests`. `xlsx_tool.py` reads and edits backups with openpyxl, as a third-party program would.
 
 ## Inventory
 | Item | Where | Purpose |
@@ -52,7 +53,7 @@ Next.js 16 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS 4, Vites
 ## Main ideas
 - Business logic stays in `src/lib/` as pure functions, tested.
 - Money: lari, 2 decimals (tetri), handled as strings / integer tetri, never floats. Never negative.
-- Tests gate the build: `prebuild` runs Vitest. Every new logic function gets a `*.cases.ts`, a Vitest suite and a `/tests` section (user rule).
+- Tests gate the build: `prebuild` runs Vitest. Browser tests (`npm run e2e`) are run by hand against `npm run dev`; not in the build or CI yet. Every new logic function gets a `*.cases.ts`, a Vitest suite and a `/tests` section (user rule).
 - Never save invalid input: forms validate on save, mark bad fields red, refuse to save (user rule).
 - Saved invoices are snapshots: lines keep their own unit and price, so later product edits never change them.
 - Routes: each route group has its own root layout (correct `<html lang>`): `(en)` `/`, `(ka)` `/ka/`, `(ru)` `/ru/`, `(app)` `/app/`, `/words/`, `/tests/` (noindex). Icons, `og.png`, manifest, sitemap, robots in `src/app/`. Landing → app passes the language as `/app/?lang=xx`.
