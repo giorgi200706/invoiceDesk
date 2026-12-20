@@ -7,7 +7,7 @@
 - User feedback on the invoice prototype.
 
 ## Backlog
-- Decisions for the user (ADR-32): LICENSE; GitHub About box (description, website, topics); custom domain (own origin for localStorage); dashboard revenue tree by calendar month instead of week-of-Monday.
+- Decisions for the user (ADR-32): GitHub About box (description, website, topics); custom domain (own origin for localStorage); dashboard revenue tree by calendar month instead of week-of-Monday.
 - From QA, small: duplicate-code check on the new-invoice buyer form; Delete draft / Correct still use the browser's confirm(); IDN e-mail domains not accepted; long Georgian tab labels truncated at 320 px.
 - Business analytics (user's ideas): returning vs one-time clients, client/product "drivers" (share of revenue, Pareto), products bought together, seasonality, clients who stopped buying. Demo data already has these patterns.
 - Later: a backend + accounts (sync between devices).
@@ -17,6 +17,7 @@
 - Maybe: install hint for Safari/iPhone (no install prompt there).
 
 ## Done
+- 2026-12-20: MIT license (user's choice).
 - 2026-12-20 (QA pass, ADR-32): 5 parallel QA reviews of the production build, findings reproduced and fixed. Data: restore keeps the counter, "Correct" saves the replacement draft at once, failed saves alert, unreadable stored data is kept aside, totals capped, 0,00 lines refused, Excel round trip with control characters/emoji, hardened .xlsx reader, CSV formula guard, duplicate customer codes and empty units refused, stricter e-mail. UX/a11y: 0 axe violations, skip link, focus handling, page titles per language, tap targets, demo banner, welcome card for new visitors, empty states, styled logo button. Sheet: clear cancelled totals, formatted quantities, true B&W. Dashboard top products include discounts. RU wording. PWA cache per build. CSP, least-privilege CI with PR checks, `package.json` metadata, README rewrite. Browser tests: 45 (main flow + a11y added).
 - 2026-12-20 (portfolio polish): README updated (live link fixed, new screenshots, test counts, features); Playwright tests in CI before deploy; `InvoiceApp.tsx` split into `src/app/invoice/`; seller logo on the invoice (ADR-30); `/tests` translated, `/words` text stays Georgian (ADR-31); `/en/` redirects to `/`; demo has drafts, cancelled and unpaid invoices. Georgian font (Noto Sans Georgian) was already in place.
 - 2026-12-18: "Send to client" (ADR-29): after Save as PDF (or by its button) Gmail / the mail app opens with the client address, subject and Georgian text; the user attaches the PDF. A missing address is typed there and saved on the customer.

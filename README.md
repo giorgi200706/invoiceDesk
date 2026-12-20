@@ -6,6 +6,7 @@
 ![Unit tests: Vitest](https://img.shields.io/badge/unit%20tests-Vitest-6E9F18)
 ![Browser tests: Playwright](https://img.shields.io/badge/browser%20tests-Playwright-2EAD33)
 ![Accessibility: WCAG 2.1 AA](https://img.shields.io/badge/axe-WCAG%202.1%20AA-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 
@@ -86,3 +87,6 @@ npm run typecheck
 npm run e2e        # browser tests (uses Google Chrome; the backup tests need Python 3 with openpyxl)
 npm run build      # unit tests, then production build
 ```
+
+## License
+[MIT](LICENSE) © 2026 George Tchanturia
