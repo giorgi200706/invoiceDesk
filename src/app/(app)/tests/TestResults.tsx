@@ -47,6 +47,7 @@ import { isLogoDataUrl, logoSize } from "@/lib/logo";
 import { LOGO_CHECKS, LOGO_SIZE_CASES, LOGO_URL_CASES } from "@/lib/logo.cases";
 import { formatQty } from "@/lib/formatQty";
 import { FORMAT_QTY_CASES } from "@/lib/formatQty.cases";
+import { SYNC_CASES, syncCaseResult } from "@/lib/syncStep.cases";
 import { COUNTER_CASES, STORED_CASES, counterResult, parseStoredResult } from "@/lib/storedData.cases";
 import { detectLang } from "@/lib/detectLang";
 import { DETECT_LANG_CASES } from "@/lib/detectLang.cases";
@@ -321,6 +322,10 @@ export function TestResults() {
         ...runSuite(parseStoredResult, STORED_CASES, []),
         ...runSuite(([c, f]: readonly [number, number]) => String(counterResult(c, f)), COUNTER_CASES.map(([c, f, e]) => [[c, f] as const, String(e)] as const), []),
       ],
+    },
+    {
+      title: t.testsPage.suites.sync,
+      results: runSuite(syncCaseResult, SYNC_CASES.map(([name, , step]) => [name, step] as const), []),
     },
     {
       title: t.testsPage.suites.latinToGeorgian,

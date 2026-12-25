@@ -1,16 +1,20 @@
 # Tasks
 
 ## Now
+- Accounts (ADR-33): on branch `accounts`, committed, not pushed or published (pushing `main` deploys the site). Google sign-in works (user tested locally 2026-12-26); cloud sync is built and tested against a fake cloud only.
+  1. **Start here: testing** (user's plan for 2026-12-27). First the user creates the Firestore database (Standard, `(default)`, EU location, production mode) and publishes `firestore.rules`. Then with the real account: a product is saved ("Your work is saved to your account"), reload, second browser, offline and back, a change on two devices, sign-out. Check on the live project that strangers and other accounts are refused (no local emulator: needs a newer Java).
+  2. Texts "sign-up optional" on the landing pages (they still say no sign-up, data stays on your device); Search Console.
+  3. Privacy note, "delete my cloud data", README.
+  4. Publish, then test on the live address incl. iPhone Safari pop-ups.
 
 ## Next
-- Portfolio plan (in order): LinkedIn post (draft ready, user posts it with the video) → AI "describe work → draft invoice" (needs a serverless key proxy) → case-study page "How I built this with AI" → custom domain → real users.
+- Portfolio plan (in order; LinkedIn post is live since 2026-12-21, feedback comes in its comments): case-study page "How I built this with AI" → custom domain → real users.
 - User feedback on the invoice prototype.
 
 ## Backlog
 - Decisions for the user (ADR-32): custom domain (own origin for localStorage); dashboard revenue tree by calendar month instead of week-of-Monday.
 - From QA, small: duplicate-code check on the new-invoice buyer form; Delete draft / Correct still use the browser's confirm(); IDN e-mail domains not accepted; long Georgian tab labels truncated at 320 px.
 - Business analytics (user's ideas): returning vs one-time clients, client/product "drivers" (share of revenue, Pareto), products bought together, seasonality, clients who stopped buying. Demo data already has these patterns.
-- Later: a backend + accounts (sync between devices).
 - VAT follow-ups (ADR-27): 0% / VAT-free products, credit notes if VAT payers need them; landing/FAQ line about VAT (say it is not the rs.ge tax invoice).
 - From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name. From the QA report: on a failed save, highlight and focus the bad invoice line.
 - Send with the PDF attached (ADR-29 follow-ups): in-browser PDF + phone Share sheet; direct Gmail sending needs a backend. "Sent on" date and reminder e-mails, with due dates.

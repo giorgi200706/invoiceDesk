@@ -1,0 +1,144 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { isEmpty, parseStored, restoredCounter } from "@/lib/storedData";
+import { syncStep } from "@/lib/syncStep";
+import { accountId, adoptCopy, type Data, declineGuest, getGuest, inDemo, markSynced, readCopy, removeGuest, subscribe } from "../store";
+
+/**
+ * Keeps the signed-in account's local copy and its cloud copy the same (ADR-33). Screens only use the store;
+ * this watches it and syncs in the background: after a change, on page load, when the tab is shown, when back online.
+ */
+export type SyncState = "off" | "loading" | "saved" | "waiting" | "tooBig" | "offer" | "conflict";
+
+// shortcut: one Firestore document holds at most 1 MiB (~750 invoices); split invoices into their own documents when someone gets there
+const MAX_BYTES = 1_000_000;
+
+let state: SyncState = "off";
+let conflict: { uid: string; rev: number; data: Data } | null = null;
+const listeners = new Set<() => void>();
+function set(s: SyncState) {
+  if (s !== "conflict") conflict = null;
+  if (s === state) return;
+  state = s;
+  listeners.forEach((l) => l());
+}
+
+let running: Promise<void> | null = null;
+let again = false;
+
+/** Syncs now; if a sync is running, one more follows it, so the newest change is always included. */
+export function sync(): Promise<void> {
+  again = true;
+  return (running ??= (async () => {
+    try {
+      while (again) {
+        again = false;
+        await navigator.locks.request("invoice-desk-sync", once); // one tab at a time
+      }
+    } catch {
+      set("waiting"); // offline or refused: the local copy is safe, retried on the next change, focus or connection
+    } finally {
+      running = null;
+    }
+  })());
+}
+
+async function once() {
+  const uid = accountId();
+  if (!uid || inDemo()) return set("off");
+  if (state === "off") set("loading");
+  const { load, save } = await import("./cloud");
+  const cloud = await load(uid);
+  if (accountId() !== uid) return void (again = true); // signed out or switched meanwhile
+  const local = readCopy(uid);
+  const guest = getGuest();
+  const step = syncStep({
+    cloudRev: cloud && cloud.rev,
+    localRev: local.rev,
+    dirty: local.dirty,
+    same: cloud?.data === local.raw,
+    empty: !local.data || isEmpty(local.data),
+    guestWork: !local.declined && !!guest && !isEmpty(guest.data),
+  });
+  if (step === "offer") return set("offer");
+  if (step === "push") {
+    const raw = local.raw!;
+    if (new TextEncoder().encode(raw).length > MAX_BYTES) return set("tooBig");
+    const base = cloud?.rev ?? 0;
+    if (!(await save(uid, base, raw))) return void (again = true); // another device was faster: look again
+    markSynced(uid, base + 1, raw);
+    if (readCopy(uid).dirty) again = true; // changed while saving
+  } else if (cloud && (step === "pull" || step === "ask")) {
+    const data = parseStored(cloud.data);
+    if (!data) throw new Error("unreadable cloud copy"); // never replaces the local one
+    if (step === "ask") {
+      conflict = { uid, rev: cloud.rev, data };
+      return set("conflict");
+    }
+    if (!adoptCopy(uid, cloud.data, cloud.rev, false)) throw new Error("browser storage full");
+  }
+  set("saved");
+}
+
+/** Both copies of a conflict, to download the one that is dropped. */
+export const conflictCopies = () => {
+  const local = conflict && readCopy(conflict.uid).data;
+  return conflict && local ? { local, cloud: conflict.data } : null;
+};
+
+/** Ends a conflict. Neither choice rewinds the counter: numbers used on either device are never reused (ADR-8). */
+export function resolveConflict(keep: "local" | "cloud"): Promise<void> {
+  const both = conflictCopies();
+  if (!conflict || !both || accountId() !== conflict.uid) return sync();
+  const counter = restoredCounter(both.local.counter, both.cloud.counter);
+  const changed = keep === "local" || counter !== both.cloud.counter;
+  adoptCopy(conflict.uid, JSON.stringify({ ...both[keep], counter }), conflict.rev, changed);
+  return sync();
+}
+
+/** Moves the work made without signing in to the account; the signed-out copy goes only once the cloud has it. */
+export async function moveGuestWork() {
+  const uid = accountId();
+  const guest = getGuest();
+  if (!uid || !guest || !adoptCopy(uid, guest.raw, 0, true)) return;
+  await sync();
+  if (accountId() === uid && readCopy(uid).rev > 0) removeGuest(guest.raw);
+}
+
+export function keepGuestWorkApart() {
+  const uid = accountId();
+  if (uid) declineGuest(uid);
+  return sync();
+}
+
+let started = false;
+/** Called when the account is known (signed in, out or switched). */
+export function startSync() {
+  if (!started) {
+    started = true;
+    let timer: ReturnType<typeof setTimeout>;
+    subscribe(() => {
+      const uid = accountId();
+      if (!uid || inDemo() || !readCopy(uid).dirty) return;
+      if (state === "saved") set("loading");
+      clearTimeout(timer);
+      timer = setTimeout(sync, 1000); // several quick changes = one save
+    });
+    window.addEventListener("online", sync);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") sync();
+    });
+  }
+  return sync();
+}
+
+export const useSync = () =>
+  useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+    () => state,
+    () => "off" as SyncState,
+  );

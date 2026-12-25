@@ -19,5 +19,7 @@ export function parseStored(raw: string): Data | null {
   return "error" in r ? null : r.data;
 }
 
+export const isEmpty = (d: Data) => !d.seller && !d.customers.length && !d.products.length && !d.invoices.length;
+
 /** Restoring a file must never lower the invoice counter, or numbers already issued would repeat (ADR-8). */
 export const restoredCounter = (current: number, fromFile: number) => Math.max(current, fromFile);

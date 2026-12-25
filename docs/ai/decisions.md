@@ -132,3 +132,10 @@ User wants the project "ideal and done" before writing a public post. Five paral
 - Accessibility target: 0 axe violations (WCAG 2.1 AA) outside the printed sheet, keyboard focus never lost to the page.
 Open, user's call: a custom domain (today the app shares the github.io origin, so other sites of the same account could read its localStorage); the dashboard's revenue tree puts a week in the month of its Monday, so the first days of a month/year can land in the previous one.
 
+## ADR-33: Optional accounts with Firebase, hosting stays on GitHub Pages (2026-12-26)
+User wants Google sign-in and data linked to the account, free, for the portfolio. Firebase (Auth + Firestore) needs no card and doesn't pause; Supabase's free projects pause after a week without activity, so a recruiter could find it broken. GitHub Pages stays: already live, links and SEO keep working. Sign-in is optional, the app and demo work without it. Popup sign-in, because redirect needs the app on Firebase's own domain. Firebase loads when the account menu opens (not on the Google button: a download between click and popup gets the popup blocked) or for someone already signed in.
+Sync: localStorage stays the working copy (offline works, screens unchanged); one Firestore document per account (≤ 1 MB, ~750 invoices) with a version number that rises by one per save, enforced by `firestore.rules`. Rules that must hold:
+- If two devices changed the data, nothing is overwritten: the user picks, and the dropped copy is downloaded as Excel first. The counter is the higher of the two (ADR-8).
+- A missing or damaged browser copy never replaces a good cloud copy.
+- Each account has its own browser copy; on sign-out it is removed once the cloud has everything. Work made without signing in moves to an account only if the user agrees.
+- Demo data never reaches an account.

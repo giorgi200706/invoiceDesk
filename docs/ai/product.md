@@ -6,6 +6,8 @@ Fast, simple invoice generator. A contractor fills in the work done and gets a r
 ## Portfolio goal
 The user sends this project to recruiters/HR as a showcase of building a real product with AI. It must look and work like a polished product, and the repo must be presentable (README, case study, quality signals).
 
+The user (2026-12-26): it is only for the portfolio. No existing users to migrate, free-tier limits are fine, no AI feature; wanted: simple Google sign-in, data linked to the account, simple SEO, all free.
+
 ## Target users
 Contractors and freelancers (Georgia first) who must give clients paperwork for payments. Public website.
 
@@ -26,7 +28,7 @@ Nino, a freelancer, 10–30 invoices a month. ✅ done · ⏳ later.
 - Find: search, filters, status filter ✅; a customer's own page ⏳.
 
 ## User stories (backup)
-Data lives only in the browser, so: save your work to one Excel file and continue later from it, on any device ✅; edit customers/products/my details in Excel ✅; invoices stay locked ✅; back up everything in one click ✅; move to a new device by restoring the file ✅; undo a wrong restore (current data downloaded first) ✅; a broken file changes nothing ✅; invoice list to Excel for the accountant ✅; bring clients / price list from Excel (in the saved file) ✅; reminder when there is no recent backup ✅; sync between devices ⏳ (needs a backend).
+Data lives only in the browser, so: save your work to one Excel file and continue later from it, on any device ✅; edit customers/products/my details in Excel ✅; invoices stay locked ✅; back up everything in one click ✅; move to a new device by restoring the file ✅; undo a wrong restore (current data downloaded first) ✅; a broken file changes nothing ✅; invoice list to Excel for the accountant ✅; bring clients / price list from Excel (in the saved file) ✅; reminder when there is no recent backup ✅; sync between devices ⏳ (ADR-33).
 
 ## Brand and look
 - Name: Invoice Desk (Latin letters in every language). Tagline: "Invoices in a minute".
