@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { latinToGeorgian } from "@/lib/georgianLayout";
 import { sanitizeAmountInput } from "@/lib/amountToGeorgianWords";
 import { formatTetri, priceToTetri } from "@/lib/invoice";
 import { fmt } from "@/i18n";
@@ -13,32 +14,43 @@ import { DatePicker } from "../DatePicker";
 import { NumberInput } from "../NumberInput";
 import { type Data, type Invoice, todayIso, update } from "../store";
 import { go } from "../shell/nav";
+import { keep, loadKept } from "./kept";
 import { input, btn, btn2, tap } from "./ui";
 import { Field } from "./Me";
 
 const PAGE = 50;
 
+type View = {
+  q: string; from: string; to: string; min: string; max: string; status: Status | ""; limit: number;
+  sort: { by: "date" | "amount"; dir: "asc" | "desc" };
+};
+
 export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoice) => void; copy: (i: Invoice) => void }) {
   const { t, lang } = useT();
-  const [q, setQ] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [min, setMin] = useState("");
-  const [max, setMax] = useState("");
-  const [sort, setSort] = useState<{ by: "date" | "amount"; dir: "asc" | "desc" }>({ by: "date", dir: "desc" });
-  const [status, setStatus] = useState<Status | "">("");
+  // Kept while an invoice is open, so Back returns to the same list (InvoiceApp drops it on other screens).
+  const [init] = useState(() => loadKept<View>("list"));
+  const [q, setQ] = useState(init?.q ?? "");
+  const [from, setFrom] = useState(init?.from ?? "");
+  const [to, setTo] = useState(init?.to ?? "");
+  const [min, setMin] = useState(init?.min ?? "");
+  const [max, setMax] = useState(init?.max ?? "");
+  const [sort, setSort] = useState<View["sort"]>(init?.sort ?? { by: "date", dir: "desc" });
+  const [status, setStatus] = useState<Status | "">(init?.status ?? "");
   // Render a page at a time: hundreds of rows at once are slow and hard to scan.
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = useState(init?.limit ?? PAGE);
   const filtering = !!(q || from || to || min || max || status);
   const clear = () => { setQ(""); setFrom(""); setTo(""); setMin(""); setMax(""); setStatus(""); setLimit(PAGE); };
 
-  const needle = q.trim().toLowerCase();
+  useEffect(() => keep("list", { q, from, to, min, max, status, limit, sort }), [q, from, to, min, max, status, limit, sort]);
+
+  // Latin typing finds Georgian names, as in every other search.
+  const needles = [q.trim(), latinToGeorgian(q.trim())].map((s) => s.toLowerCase());
   const minT = min ? priceToTetri(min) : null;
   const maxT = max ? priceToTetri(max) : null;
   const rows = data.invoices.filter((inv) =>
-    (!needle ||
+    (!q.trim() ||
       [inv.number, inv.buyer.name, inv.buyer.code, ...inv.lines.map((l) => l.name)]
-        .some((s) => s.toLowerCase().includes(needle))) &&
+        .some((s) => needles.some((n) => s.toLowerCase().includes(n)))) &&
     (!from || inv.date >= from) &&
     (!to || inv.date <= to) &&
     (minT === null || amountNow(inv) >= minT) && // the amount that counts (cancelled = 0), as sorting and the total do
@@ -180,6 +192,7 @@ export function InvoiceList({ data, open, copy }: { data: Data; open: (i: Invoic
           ))}
         </tbody>
       </table>
+      {rows.length === 0 && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{t.combobox.empty}</p>}
       {rows.length > limit && (
         <button className={`${btn2} self-center`} onClick={() => setLimit(limit + PAGE)}>
           {fmt(t.app.list.showMore, { n: Math.min(PAGE, rows.length - limit) })}

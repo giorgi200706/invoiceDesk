@@ -92,7 +92,7 @@ function niceMax(v: number): number {
   return 10 * p;
 }
 
-function BarChart({ bars, aria, fmtAxis, unitDivisor = 1 }: { bars: Bar[]; aria: string; fmtAxis: (v: number) => string; unitDivisor?: number }) {
+function BarChart({ bars, aria, fmtAxis, unitDivisor = 1 }: { bars: Bar[]; aria: string; /** null = no line there */ fmtAxis: (v: number) => string | null; unitDivisor?: number }) {
   const [active, setActive] = useState<number | null>(null);
   const max = niceMax(Math.max(0, ...bars.map((b) => b.value)) / unitDivisor) * unitDivisor;
   const pw = W - M.l - M.r;
@@ -105,7 +105,7 @@ function BarChart({ bars, aria, fmtAxis, unitDivisor = 1 }: { bars: Bar[]; aria:
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={aria} className="mx-auto block h-auto w-full max-w-xl select-none">
-        {[0, 0.5, 1].map((f) => (
+        {[0, 0.5, 1].filter((f) => fmtAxis(max * f) !== null).map((f) => (
           <g key={f}>
             <line x1={M.l} x2={W - M.r} y1={y(max * f)} y2={y(max * f)} className="stroke-zinc-200 dark:stroke-zinc-700" strokeWidth={0.6} />
             <text x={M.l - 4} y={y(max * f) + 3} textAnchor="end" fontSize={8} className="fill-zinc-500 dark:fill-zinc-400">{fmtAxis(max * f)}</text>
@@ -156,6 +156,9 @@ function BarChart({ bars, aria, fmtAxis, unitDivisor = 1 }: { bars: Bar[]; aria:
     </div>
   );
 }
+
+/** Counts have no halves: no line at 0.5 or 2.5 (rounded labels read 0, 1, 1). */
+const wholeOnly = (v: number) => (Number.isInteger(v) ? String(v) : null);
 
 const compact = (tetri: number) => {
   const lari = tetri / 100;
@@ -300,23 +303,23 @@ export function Dashboard({ data, locale = "ka", t: tIn }: { data: Data; locale?
     value: w.totalTetri,
     xLabel: shortDate(w.start, locale),
     tip: `${range(w.start, w.end, locale)}: ${money(w.totalTetri)} · ${fill(t.invoicesCount, { n: w.count })}`,
-    kind: m.weekEx && m.weekEx.highest.totalTetri !== m.weekEx.lowest.totalTetri ? (w === m.weekEx.highest ? "high" : w === m.weekEx.lowest ? "low" : undefined) : undefined,
+    kind: m.weekEx?.lowest ? (w === m.weekEx.highest ? "high" : w === m.weekEx.lowest ? "low" : undefined) : undefined,
   }));
   const monthBars: Bar[] = m.months.map((p) => ({
     value: p.totalTetri,
     xLabel: shortMonth(locale, p.month0),
     tip: `${MONTH_NAMES[locale][p.month0]} ${p.year}: ${money(p.totalTetri)} · ${fill(t.invoicesCount, { n: p.count })}`,
-    kind: m.monthEx && m.monthEx.highest.totalTetri !== m.monthEx.lowest.totalTetri ? (p === m.monthEx.highest ? "high" : p === m.monthEx.lowest ? "low" : undefined) : undefined,
+    kind: m.monthEx?.lowest ? (p === m.monthEx.highest ? "high" : p === m.monthEx.lowest ? "low" : undefined) : undefined,
   }));
   const countBars = (s: MonthCount[]): Bar[] =>
     s.map((c) => ({ value: c.count, xLabel: shortMonth(locale, c.month0), tip: `${MONTH_NAMES[locale][c.month0]} ${c.year}: ${fill(t.newCountTip, { n: c.count })}` }));
 
-  const weekSummary = m.weekEx
-    ? `${t.bestWeek}: ${range(m.weekEx.highest.start, m.weekEx.highest.end, locale)} (${money(m.weekEx.highest.totalTetri)}) · ${t.worstWeek}: ${range(m.weekEx.lowest.start, m.weekEx.lowest.end, locale)} (${money(m.weekEx.lowest.totalTetri)})`
-    : t.noData;
-  const monthSummary = m.monthEx
-    ? `${t.bestMonth}: ${MONTH_NAMES[locale][m.monthEx.highest.month0]} ${m.monthEx.highest.year} (${money(m.monthEx.highest.totalTetri)}) · ${t.worstMonth}: ${MONTH_NAMES[locale][m.monthEx.lowest.month0]} ${m.monthEx.lowest.year} (${money(m.monthEx.lowest.totalTetri)})`
-    : t.noData;
+  const summary = <P extends { totalTetri: number }>(ex: { highest: P; lowest: P | null } | null, best: string, worst: string, name: (p: P) => string) =>
+    ex
+      ? [`${best}: ${name(ex.highest)} (${money(ex.highest.totalTetri)})`, ex.lowest && `${worst}: ${name(ex.lowest)} (${money(ex.lowest.totalTetri)})`].filter(Boolean).join(" · ")
+      : t.noData;
+  const weekSummary = summary(m.weekEx, t.bestWeek, t.worstWeek, (w) => range(w.start, w.end, locale));
+  const monthSummary = summary(m.monthEx, t.bestMonth, t.worstMonth, (p) => `${MONTH_NAMES[locale][p.month0]} ${p.year}`);
   const countAria = (title: string, s: MonthCount[]) => `${title}: ${s.map((c) => `${shortMonth(locale, c.month0)} ${c.count}`).join(", ")}`;
 
   const topList = (items: { name: string; totalTetri: number; count: number; share: number }[]) => (
@@ -377,10 +380,10 @@ export function Dashboard({ data, locale = "ka", t: tIn }: { data: Data; locale?
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title={t.newCustomersTitle}>
-          <BarChart bars={countBars(m.newCust)} fmtAxis={(v) => String(Math.round(v))} aria={countAria(t.newCustomersTitle, m.newCust)} />
+          <BarChart bars={countBars(m.newCust)} fmtAxis={wholeOnly} aria={countAria(t.newCustomersTitle, m.newCust)} />
         </Card>
         <Card title={t.newProductsTitle}>
-          <BarChart bars={countBars(m.newProd)} fmtAxis={(v) => String(Math.round(v))} aria={countAria(t.newProductsTitle, m.newProd)} />
+          <BarChart bars={countBars(m.newProd)} fmtAxis={wholeOnly} aria={countAria(t.newProductsTitle, m.newProd)} />
         </Card>
       </div>
 

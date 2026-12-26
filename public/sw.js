@@ -8,7 +8,7 @@
 const VERSION = new URL(self.location.href).searchParams.get("v") || "0";
 const CACHE = "invoice-desk-" + VERSION;
 const SCOPE = new URL(self.registration.scope).pathname; // "/invoiceDesk/" or "/"
-const CORE = [SCOPE, SCOPE + "app/", SCOPE + "words/", SCOPE + "ka/", SCOPE + "ru/", SCOPE + "manifest.webmanifest", SCOPE + "icon.svg"];
+const CORE = [SCOPE, SCOPE + "app/", SCOPE + "words/", SCOPE + "signin/", SCOPE + "profile/", SCOPE + "ka/", SCOPE + "ru/", SCOPE + "manifest.webmanifest", SCOPE + "icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

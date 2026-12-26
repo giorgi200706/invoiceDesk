@@ -169,3 +169,33 @@ test.describe("F layout and self-tests", () => {
     }
   });
 });
+
+test("a new screen starts at its top; Back returns to the place left", async ({ page }) => {
+  const data = sampleData();
+  data.customers = Array.from({ length: 60 }, (_, i) => ({ ...data.customers[0], id: `c${i}`, code: `${10000000000 + i}` }));
+  await openApp(page, { data, hash: "list" });
+  const y = () => page.evaluate(() => window.scrollY);
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await expect.poll(y).toBe(900);
+  await page.keyboard.press("c");
+  await expect(page.getByRole("heading", { level: 1, name: "Customers" })).toBeVisible();
+  expect(await y()).toBe(0);
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Invoices" })).toBeVisible();
+  await expect.poll(y).toBe(900);
+});
+
+test("the stamp shows the whole company name", async ({ page }) => {
+  for (const name of ["შპს ქარვა", "შპს „მწვანე კალათა“", "შპს „მთაწმინდის სამზარეულო“", "ООО СТРОИТЕЛЬНАЯ КОМПАНИЯ ЮГ", "GEORGIAN WINE COMPANY EXPORTS"]) {
+    const data = sampleData();
+    data.invoices[1].seller = { ...data.invoices[1].seller, name };
+    await openApp(page, { data });
+    await page.goto("/app/?lang=en#invoice/20261201-2");
+    const text = page.locator(".inv-stamp textPath");
+    await expect(text).toHaveText(name);
+    await page.evaluate(() => document.fonts.ready);
+    const spare = await text.evaluate((el: SVGTextPathElement) =>
+      document.querySelector<SVGPathElement>(el.getAttribute("href")!)!.getTotalLength() - el.getComputedTextLength());
+    expect(spare, name).toBeGreaterThanOrEqual(0); // SVG drops letters that don't fit
+  }
+});

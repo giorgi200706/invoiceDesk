@@ -7,7 +7,7 @@ import { useT } from "../../i18n/LanguageProvider";
 import { useGeorgianMode } from "../GeorgianMode";
 import { toggleTheme } from "../theme/ThemeToggle";
 import { downloadBackup } from "../Backup";
-import { openDemo, useData } from "../store";
+import { openDemo, useData, useDemoQuery } from "../store";
 import { go, openInvoice, type Tab } from "./nav";
 
 export type PaletteLabels = {
@@ -100,6 +100,7 @@ export function CommandPalette({ labels: labelsProp }: { labels?: PaletteLabels 
 function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: string }) {
   const router = useRouter();
   const data = useData();
+  const demo = useDemoQuery();
   const { georgian, setGeorgian } = useGeorgianMode();
   const { t } = useT();
   const [query, setQuery] = useState("");
@@ -132,8 +133,8 @@ function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: 
       act("customers", labels.customersTab, "C"),
       act("products", labels.productsTab, "P"),
       act("me", labels.me),
-      { id: "a-words", label: labels.words, keys: labels.words, run: () => router.push("/words") },
-      { id: "a-tests", label: labels.tests, keys: labels.tests, run: () => router.push("/tests") },
+      { id: "a-words", label: labels.words, keys: labels.words, run: () => router.push("/words" + demo) },
+      { id: "a-tests", label: labels.tests, keys: labels.tests, run: () => router.push("/tests" + demo) },
       { id: "a-theme", label: labels.toggleTheme, keys: labels.toggleTheme + " dark light theme", run: toggleTheme },
       {
         id: "a-ka", label: labels.toggleGeorgian, hint: georgian ? t.keyboard.on : t.keyboard.off,
@@ -169,7 +170,7 @@ function PaletteDialog({ labels, shortcut }: { labels: PaletteLabels; shortcut: 
       if (prod.length) out.push({ title: labels.products, items: prod });
     }
     return out;
-  }, [query, data, labels, georgian, setGeorgian, router, t]);
+  }, [query, data, labels, georgian, setGeorgian, router, t, demo]);
 
   const flat = sections.flatMap((s) => s.items);
   const idx = Math.min(active, Math.max(flat.length - 1, 0));

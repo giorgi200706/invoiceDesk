@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useT } from "../../i18n/LanguageProvider";
+import { LANDING_PATH } from "@/lib/site";
+import { useDemoQuery } from "../store";
 import { openPalette, usePaletteShortcut } from "./CommandPalette";
 import { go, useRoute, type Tab } from "./nav";
 
@@ -16,6 +19,7 @@ export type ToolbarLabels = {
   me: string;
   words: string;
   tests: string;
+  about: string;
   commands: string;
   collapse: string;
   expand: string;
@@ -69,6 +73,7 @@ const I = {
   me: <Svg><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4.2 4-6.5 8-6.5s7.2 2.3 8 6.5" /></Svg>,
   words: <Svg><path d="M4 7h16M4 12h10M4 17h6" /><path d="m15 16 2 2 4-4" /></Svg>,
   tests: <Svg><path d="M9 3h6M10 3v6l-5.5 9.5A1.5 1.5 0 0 0 5.8 21h12.4a1.5 1.5 0 0 0 1.3-2.5L14 9V3" /><path d="M7.5 15h9" /></Svg>,
+  about: <Svg><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Svg>,
   cmd: <Svg><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z" /></Svg>,
   chevL: <Svg><path d="m14 7-5 5 5 5" /></Svg>,
   chevR: <Svg><path d="m10 7 5 5-5 5" /></Svg>,
@@ -92,7 +97,7 @@ function RailItem({
   item, collapsed, active, count, primary,
 }: { item: Item; collapsed: boolean; active: boolean; count?: number; primary?: boolean }) {
   const tipId = useId();
-  const cls = `group relative flex h-11 items-center gap-3 rounded-xl px-[13px] text-sm font-medium transition-colors ${focusRing} ${
+  const cls = `group relative flex h-11 items-center gap-3 rounded-xl [@media(max-height:660px)]:h-9 px-[13px] text-sm font-medium transition-colors ${focusRing} ${
     primary
       ? "bg-gradient-to-br from-blue-600 to-violet-600 text-white shadow-md shadow-blue-600/25 hover:brightness-110"
       : active
@@ -120,7 +125,7 @@ function RailItem({
   );
   const common = { className: cls, "aria-describedby": collapsed ? tipId : undefined, "aria-label": collapsed ? item.label : undefined };
   if (item.href)
-    return <Link href={item.href} {...common}>{inner}</Link>;
+    return <Link href={item.href} aria-current={active ? "page" : undefined} {...common}>{inner}</Link>;
   return (
     <button type="button" onClick={item.onClick} aria-current={active ? "page" : undefined} {...common}>
       {inner}
@@ -131,7 +136,7 @@ function RailItem({
 function isTyping(t: EventTarget | null) {
   const el = t as HTMLElement | null;
   if (!el) return false;
-  return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
+  return el.matches("input:not([type=radio]), textarea, select") || el.isContentEditable;
 }
 
 export function Toolbar({
@@ -141,9 +146,11 @@ export function Toolbar({
   labels?: ToolbarLabels;
   counts?: Partial<Record<Tab, number>>;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const labels = labelsProp ?? t.toolbar;
   const { tab } = useRoute();
+  const demo = useDemoQuery();
+  const path = usePathname().replace(/\/$/, "");
   const [collapsed, setCollapsed] = useCollapsed();
   const shortcut = usePaletteShortcut();
   const [more, setMore] = useState(false);
@@ -186,8 +193,9 @@ export function Toolbar({
   ];
   const bottom: Item[] = [
     mk("me", labels.me, I.me),
-    { id: "words", label: labels.words, icon: I.words, href: "/words" },
-    { id: "tests", label: labels.tests, icon: I.tests, href: "/tests" },
+    { id: "words", label: labels.words, icon: I.words, href: "/words" + demo },
+    { id: "tests", label: labels.tests, icon: I.tests, href: "/tests" + demo },
+    { id: "about", label: labels.about, icon: I.about, href: LANDING_PATH[lang] },
     { id: "cmd", label: labels.commands, icon: I.cmd, key: shortcut, onClick: openPalette },
   ];
   const toggle: Item = {
@@ -197,11 +205,11 @@ export function Toolbar({
     onClick: () => setCollapsed(!collapsed),
   };
 
-  const isActive = (i: Item) => !!i.tab && i.tab === tab;
+  const isActive = (i: Item) => (i.tab ? path === "/app" && i.tab === tab : i.href?.split("?")[0] === path);
   const w = collapsed ? "w-16" : "w-52";
 
   const tabCls = (on: boolean) =>
-    `relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium ${focusRing} ${
+    `relative flex min-w-0 flex-auto flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium ${focusRing} ${
       on ? "text-blue-600 dark:text-blue-300" : "text-slate-600 dark:text-slate-400"
     }`;
   const phone = (i: Item) => (
@@ -262,7 +270,7 @@ export function Toolbar({
           {phone(main[2])}
           {phone(main[3])}
           {/* "More" is a tab of its own, not a button floating over the bar */}
-          <div ref={moreRef} className="relative flex min-w-0 flex-1">
+          <div ref={moreRef} className="relative flex min-w-0 flex-auto">
             <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className={tabCls(more)}>
               {I.more}
               <span className="max-w-full truncate">{labels.more}</span>
@@ -270,13 +278,13 @@ export function Toolbar({
             {more && (
               <ul className="absolute bottom-full right-1 mb-2 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 {bottom.map((i) => {
-                  const c = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
+                  const c = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 aria-[current]:bg-blue-50 aria-[current]:text-blue-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:aria-[current]:bg-blue-500/15 dark:aria-[current]:text-blue-200";
                   return (
                     <li key={i.id}>
                       {i.href ? (
-                        <Link href={i.href} className={c} onClick={() => setMore(false)}>{i.icon}{i.label}</Link>
+                        <Link href={i.href} aria-current={isActive(i) ? "page" : undefined} className={c} onClick={() => setMore(false)}>{i.icon}{i.label}</Link>
                       ) : (
-                        <button type="button" className={c} onClick={() => { setMore(false); i.onClick?.(); }}>{i.icon}{i.label}</button>
+                        <button type="button" aria-current={isActive(i) ? "page" : undefined} className={c} onClick={() => { setMore(false); i.onClick?.(); }}>{i.icon}{i.label}</button>
                       )}
                     </li>
                   );

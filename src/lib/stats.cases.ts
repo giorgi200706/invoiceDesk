@@ -59,7 +59,9 @@ export const STATS_ACTUAL: Record<string, () => string> = {
   "isoWeek 2021-01-03 belongs to 2020-W53": () => w("2021-01-03"),
   "isoWeek 2026-03-15 (Sun)": () => w("2026-03-15"),
   "quarters Jan/Mar/Apr/Sep/Oct/Dec": () => [0, 2, 3, 8, 9, 11].map((m) => quarterOf(m)).join(","),
-  "revenueTree (week belongs to month of its Monday)": () => treeStr(revenueTree(I)),
+  "revenueTree (a week across two months is split)": () => treeStr(revenueTree(I)),
+  "revenueTree: days shown for a split week": () =>
+    revenueTree([I[2], I[3]]).map((y) => y.children[0].children[0].children[0]).map((n) => `${n.start}..${n.end} W${n.isoWeek}`).join(" | "),
   "revenueTree empty": () => String(revenueTree([]).length),
   "weeklySeries 4 weeks, zero week included": () => seriesStr(weeklySeries(I, STATS_TODAY, 4)),
   "weeklySeries week labels": () => weeklySeries(I, STATS_TODAY, 3).map((p) => `${p.isoYear}-W${p.isoWeek}`).join(" "),
@@ -67,15 +69,19 @@ export const STATS_ACTUAL: Record<string, () => string> = {
   "monthlySeries across year boundary ends": () => monthlySeries(I, STATS_TODAY, 3).map((p) => p.end).join(" "),
   "extremes weekly (4 weeks)": () => {
     const e = extremes(weeklySeries(I, STATS_TODAY, 4), firstInvoiceDate(I))!;
-    return `high ${e.highest.start}=${e.highest.totalTetri} low ${e.lowest.start}=${e.lowest.totalTetri}`;
+    return `high ${e.highest.start}=${e.highest.totalTetri} low ${e.lowest!.start}=${e.lowest!.totalTetri}`;
   },
   "extremes ignore periods before first invoice": () => {
     const e = extremes(monthlySeries(I, STATS_TODAY, 12), firstInvoiceDate(I))!;
-    return `high ${e.highest.year}-${e.highest.month0 + 1} low ${e.lowest.year}-${e.lowest.month0 + 1}=${e.lowest.totalTetri}`; // lowest is Nov, not Jan-Sep
+    return `high ${e.highest.year}-${e.highest.month0 + 1} low ${e.lowest!.year}-${e.lowest!.month0 + 1}=${e.lowest!.totalTetri}`; // lowest is Nov, not Jan-Sep
   },
   "extremes: unfinished current week is never the lowest": () => {
+    const e = extremes(weeklySeries(I, "2027-01-06", 3), "2026-12-21", "2027-01-06")!;
+    return `low ${e.lowest!.start}`;
+  },
+  "extremes: no lowest when it would be the highest itself": () => {
     const e = extremes(weeklySeries(I, "2027-01-06", 2), "2026-12-28", "2027-01-06")!;
-    return `low ${e.lowest.start}`;
+    return `high ${e.highest.start} low ${e.lowest}`;
   },
   "extremes without activity": () => String(extremes(weeklySeries([], STATS_TODAY, 4))),
   "new customers by month (createdAt + fallback, unknown skipped)": () => mc(newCustomersByMonth(STATS_DATA, STATS_TODAY, 4)),
@@ -101,7 +107,8 @@ export const STATS_CASES: ReadonlyArray<readonly [string, string]> = [
   ["isoWeek 2021-01-03 belongs to 2020-W53", "2020-W53 2020-12-28..2021-01-03"],
   ["isoWeek 2026-03-15 (Sun)", "2026-W11 2026-03-09..2026-03-15"],
   ["quarters Jan/Mar/Apr/Sep/Oct/Dec", "1,1,2,3,4,4"],
-  ["revenueTree (week belongs to month of its Monday)", "2027:1000/1(2027-Q1:1000/1(2027-M0:1000/1(W2027-01-04:1000/1))) 2026:45000/4(2026-Q4:45000/4(2026-M11:35000/3(W2026-12-28:23000/2 W2026-12-14:12000/1) 2026-M9:10000/1(W2026-10-05:10000/1)))"],
+  ["revenueTree (a week across two months is split)", "2027:21000/2(2027-Q1:21000/2(2027-M0:21000/2(W2027-01-04:1000/1 W2027-01-01:20000/1))) 2026:25000/3(2026-Q4:25000/3(2026-M11:15000/2(W2026-12-28:3000/1 W2026-12-14:12000/1) 2026-M9:10000/1(W2026-10-05:10000/1)))"],
+  ["revenueTree: days shown for a split week", "2027-01-01..2027-01-03 W53 | 2026-12-28..2026-12-31 W53"],
   ["revenueTree empty", "0"],
   ["weeklySeries 4 weeks, zero week included", "2026-12-14=12000 2026-12-21=0 2026-12-28=23000 2027-01-04=1000"],
   ["weeklySeries week labels", "2026-W52 2026-W53 2027-W1"],
@@ -109,7 +116,8 @@ export const STATS_CASES: ReadonlyArray<readonly [string, string]> = [
   ["monthlySeries across year boundary ends", "2026-11-30 2026-12-31 2027-01-31"],
   ["extremes weekly (4 weeks)", "high 2026-12-28=23000 low 2026-12-21=0"],
   ["extremes ignore periods before first invoice", "high 2027-1 low 2026-11=0"],
-  ["extremes: unfinished current week is never the lowest", "low 2026-12-28"],
+  ["extremes: unfinished current week is never the lowest", "low 2026-12-21"],
+  ["extremes: no lowest when it would be the highest itself", "high 2026-12-28 low null"],
   ["extremes without activity", "null"],
   ["new customers by month (createdAt + fallback, unknown skipped)", "2026-10=1 2026-11=0 2026-12=1 2027-1=1"],
   ["new products by month (createdAt + fallback, unknown skipped)", "2026-9=1 2026-10=0 2026-11=0 2026-12=1 2027-1=1"],

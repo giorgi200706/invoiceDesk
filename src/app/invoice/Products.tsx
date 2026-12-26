@@ -25,7 +25,8 @@ export function Products({ data }: { data: Data }) {
   const [added, setAdded] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
   const unitError = validateUnit(unit); // a blank unit prints as "—" and comes back from Excel as "ც"
-  const ok = name.trim() !== "" && unitError === "" && priceToTetri(price) !== null;
+  const exists = data.products.some((p) => p.name === name.trim());
+  const ok = name.trim() !== "" && !exists && unitError === "" && priceToTetri(price) !== null;
   const editOk = editing !== null && priceToTetri(editing.price) !== null;
   const saveEdit = () => {
     if (!editing || !editOk) return;
@@ -35,7 +36,7 @@ export function Products({ data }: { data: Data }) {
   const add = () => {
     if (!update((d) => ({
       ...d,
-      products: [...d.products.filter((p) => p.name !== name.trim()), { id: newId(), name: name.trim(), unit: unit.trim(), price }],
+      products: [...d.products, { id: newId(), name: name.trim(), unit: unit.trim(), price }],
     }))) return; // storage full: the app says so
     setAdded(name.trim());
     setName("");
@@ -45,7 +46,7 @@ export function Products({ data }: { data: Data }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="grid grid-cols-[minmax(0,1fr)_5rem] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_auto]">
-        <Field label={t.app.products.name}><TextInput ref={nameRef} className={input} maxLength={MAX_LEN.productName} value={name} onChange={(e) => { setName(e.target.value); setAdded(""); }} /></Field>
+        <Field label={t.app.products.name} error={exists ? t.app.invoice.productExists : undefined}><TextInput ref={nameRef} aria-invalid={exists} className={input} maxLength={MAX_LEN.productName} value={name} onChange={(e) => { setName(e.target.value); setAdded(""); }} /></Field>
         <Field label={t.app.products.unit} error={unitError ? t.err[unitError] : ""}>
           <TextInput className={`${input} ${unitError ? "border-red-500 dark:border-red-500" : ""}`} maxLength={MAX_LEN.unit} aria-invalid={!!unitError} value={unit} onChange={(e) => setUnit(e.target.value)} />
         </Field>
@@ -71,7 +72,6 @@ export function Products({ data }: { data: Data }) {
               <NumberInput
                 className={`${input} w-24 text-right`}
                 autoFocus
-                onFocus={(e) => e.currentTarget.select()}
                 aria-label={`${t.app.products.price}: ${p.name}`}
                 aria-invalid={!editOk}
                 value={editing.price}

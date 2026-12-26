@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { accountId, forgetCopy, setAccountId } from "../store";
 import { startSync, sync } from "./sync";
 
-export type Account = { uid: string; name: string; email: string };
+export type Account = { uid: string; name: string; email: string; hasPassword: boolean };
 
 let account: Account | null = null;
 const listeners = new Set<() => void>();

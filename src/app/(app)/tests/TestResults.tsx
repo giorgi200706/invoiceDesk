@@ -47,6 +47,7 @@ import { isLogoDataUrl, logoSize } from "@/lib/logo";
 import { LOGO_CHECKS, LOGO_SIZE_CASES, LOGO_URL_CASES } from "@/lib/logo.cases";
 import { formatQty } from "@/lib/formatQty";
 import { FORMAT_QTY_CASES } from "@/lib/formatQty.cases";
+import { OTHERS_CASES, othersResult, REMEMBER_CASES, rememberResult, UNIQUE_CASES, uniqueResult } from "@/lib/customers.cases";
 import { SYNC_CASES, syncCaseResult } from "@/lib/syncStep.cases";
 import { COUNTER_CASES, STORED_CASES, counterResult, parseStoredResult } from "@/lib/storedData.cases";
 import { detectLang } from "@/lib/detectLang";
@@ -66,6 +67,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
+import { useDemoQuery } from "../../store";
 import { INVALID_CASES, VALID_CASES } from "@/lib/numberToGeorgianWords.cases";
 
 type Result = { input: string; expected: string; actual: string; pass: boolean };
@@ -138,9 +140,10 @@ function useXlsxResults(): Result[] {
 
 export function TestsHeader() {
   const { t } = useT();
+  const demo = useDemoQuery();
   return (
     <>
-      <Link href="/app/" className="text-sm text-slate-600 dark:text-slate-300 hover:underline">
+      <Link href={"/app/" + demo} className="text-sm text-slate-600 dark:text-slate-300 hover:underline">
         {t.testsPage.back}
       </Link>
       <h1 className="text-2xl font-semibold">{t.testsPage.title}</h1>
@@ -257,6 +260,10 @@ export function TestResults() {
     {
       title: t.testsPage.suites.phone,
       results: runSuite((v: string) => verdict(validatePhone(v)), asExpected(PHONE_CASES), []),
+    },
+    {
+      title: t.testsPage.suites.customers,
+      results: [...runSuite(rememberResult, REMEMBER_CASES, []), ...runSuite(othersResult, OTHERS_CASES, []), ...runSuite(uniqueResult, UNIQUE_CASES, [])],
     },
     {
       title: t.testsPage.suites.codeFreeUnit,

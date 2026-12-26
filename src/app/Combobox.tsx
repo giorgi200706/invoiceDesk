@@ -77,7 +77,8 @@ export function Combobox<T>({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const index = useMemo(() => buildIndex(items, fields), [items]);
   const label = value ? (fields(value)[0] ?? "") : "";
-  const results = useMemo(() => searchIndex(index, query ?? "", LIMIT), [index, query]);
+  const found = useMemo(() => searchIndex(index, query ?? "", LIMIT + 1), [index, query]); // one extra: are there more?
+  const results = found.slice(0, LIMIT);
 
   const activeIdx = results.length ? Math.min(active, results.length - 1) : -1;
   const optionId = (i: number) => `${uid}-opt-${i}`;
@@ -251,6 +252,11 @@ export function Combobox<T>({
             {results.length === 0 && (
               <li role="presentation" className="px-2.5 py-2 text-sm text-zinc-600 dark:text-zinc-400">
                 {emptyText}
+              </li>
+            )}
+            {found.length > LIMIT && (
+              <li role="presentation" className="px-2.5 py-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                {t.combobox.more}
               </li>
             )}
           </ul>

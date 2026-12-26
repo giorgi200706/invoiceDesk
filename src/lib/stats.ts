@@ -5,10 +5,9 @@
  * Rules:
  * - Weeks are ISO weeks (Monday start). Week-year can differ from the calendar year
  *   (2026-12-28..2027-01-03 is ISO week 53 of 2026).
- * - revenueTree: a week belongs to the month (and so quarter and year) of its MONDAY,
- *   so every invoice is counted exactly once and parent totals equal the sum of children.
- *   Because of this, a tree month can differ from the calendar-month series by the invoices
- *   of a week that straddles two months. weeklySeries/monthlySeries use the invoice's own date.
+ * - Everything goes by the invoice's own date. In revenueTree a week that straddles two months is
+ *   split: each month shows only its own days of it, so tree months equal monthlySeries and the KPIs,
+ *   every invoice is counted once and parent totals equal the sum of children.
  * - Customers are matched to invoices by buyer.code, products by (trimmed) line name.
  */
 
@@ -54,13 +53,13 @@ export type TreeLevel = "year" | "quarter" | "month" | "week";
 export type TreeNode = {
   level: TreeLevel;
   key: string; // unique within the whole tree
-  year: number; // calendar year (week: of its Monday)
+  year: number; // calendar year
   quarter?: number;
   month0?: number;
   isoYear?: number; // week only
   isoWeek?: number; // week only
-  start?: string; // week only: Monday
-  end?: string; // week only: Sunday
+  start?: string; // week only: Monday, or the 1st of the month if later
+  end?: string; // week only: Sunday, or the last of the month if earlier
   totalTetri: number;
   count: number;
   children: TreeNode[]; // newest first
@@ -82,14 +81,16 @@ export function revenueTree(invoices: readonly Invoice[]): TreeNode[] {
   };
 
   for (const inv of validInvoices(invoices)) {
-    const monday = mondayOf(inv.date);
-    const mp = parseIso(monday)!;
+    const mp = parseIso(inv.date)!;
     const q = quarterOf(mp.month0);
-    const w = isoWeek(monday);
+    const w = isoWeek(inv.date);
+    const month = monthPeriod(monthIndex(mp.year, mp.month0));
+    const start = w.start > month.start ? w.start : month.start;
+    const end = w.end < month.end ? w.end : month.end;
     const y = get(`${mp.year}`, () => ({ level: "year", key: `${mp.year}`, year: mp.year, totalTetri: 0, count: 0, children: [] }), null, years);
     const qn = get(`${mp.year}-Q${q}`, () => ({ level: "quarter", key: `${mp.year}-Q${q}`, year: mp.year, quarter: q, totalTetri: 0, count: 0, children: [] }), y.children, years);
     const mn = get(`${mp.year}-M${mp.month0}`, () => ({ level: "month", key: `${mp.year}-M${mp.month0}`, year: mp.year, quarter: q, month0: mp.month0, totalTetri: 0, count: 0, children: [] }), qn.children, years);
-    const wn = get(`W${monday}`, () => ({ level: "week", key: `W${monday}`, year: mp.year, quarter: q, month0: mp.month0, isoYear: w.year, isoWeek: w.week, start: monday, end: w.end, totalTetri: 0, count: 0, children: [] }), mn.children, years);
+    const wn = get(`W${start}`, () => ({ level: "week", key: `W${start}`, year: mp.year, quarter: q, month0: mp.month0, isoYear: w.year, isoWeek: w.week, start, end, totalTetri: 0, count: 0, children: [] }), mn.children, years);
     for (const n of [y, qn, mn, wn]) {
       n.totalTetri += inv.totalTetri;
       n.count += 1;
@@ -187,17 +188,15 @@ export function firstInvoiceDate(invoices: readonly Invoice[]): string | null {
 /**
  * Highest and lowest period. Periods that end before the business started are ignored:
  * `firstDate` is the first invoice date; without it the first period with an invoice is used.
- * The current (unfinished) period is included. Ties pick the earliest period. null if there is no activity.
- */
-/**
- * Highest and lowest period. With `today`, a period that hasn't ended yet can still be
- * the highest but never the lowest (a half-finished week isn't a "weak" week).
+ * With `today`, a period that hasn't ended yet can still be the highest but never the lowest (a half-finished
+ * week isn't a "weak" week). Ties pick the earliest period. `lowest` is null when no period is below the highest
+ * (e.g. the first month in business); the result is null if there is no activity.
  */
 export function extremes<T extends Period>(
   series: readonly T[],
   firstDate?: string | null,
   today?: string,
-): { highest: T; lowest: T } | null {
+): { highest: T; lowest: T | null } | null {
   const firstActive = series.findIndex((p) => p.count > 0);
   if (firstActive === -1) return null;
   const active = firstDate ? series.filter((p) => p.end >= firstDate) : series.slice(firstActive);
@@ -208,7 +207,7 @@ export function extremes<T extends Period>(
   const pool = finished.length > 0 ? finished : active;
   let lowest = pool[0];
   for (const p of pool) if (p.totalTetri < lowest.totalTetri) lowest = p;
-  return { highest, lowest };
+  return { highest, lowest: lowest.totalTetri < highest.totalTetri ? lowest : null };
 }
 
 /* ----------------------- new customers / products ------------------------- */

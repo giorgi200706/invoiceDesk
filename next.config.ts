@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   // `dynamic = "force-static"` is rejected when it is on); the app keeps all data in the browser anyway.
   cacheComponents: false,
   partialPrefetching: false,
+  experimental: { globalNotFound: true }, // several root layouts, so one 404 page needs this: app/global-not-found.tsx
   ...(pages && { output: "export", basePath, trailingSlash: true, images: { unoptimized: true } }),
   env: { NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_BUILD_ID: buildId },
   turbopack: {

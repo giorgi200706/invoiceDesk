@@ -26,6 +26,9 @@ export function validateEmail(v: string): ValidationError {
   return EMAIL.test(s) ? "" : "email";
 }
 
+/** What a new password needs, one flag per rule. Only for signing up: Firebase's own reset page accepts weaker ones. */
+export const passwordRules = (v: string) => ({ length: v.length >= 8, upper: /[A-Z]/.test(v), digit: /[0-9]/.test(v) });
+
 // Local part: dot-separated pieces without spaces, quotes, brackets or ,;:<>. Domain: dot-separated letter/digit/hyphen
 // labels (no leading/trailing hyphen), TLD of 2+ letters (or punycode xn--). Shortcut: no unicode domains, no quoted locals.
 const EMAIL = /^[^\s@.,;:<>()[\]\\"]+(?:\.[^\s@.,;:<>()[\]\\"]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$/i;
