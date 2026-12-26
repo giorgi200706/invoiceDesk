@@ -47,6 +47,7 @@ import { isLogoDataUrl, logoSize } from "@/lib/logo";
 import { LOGO_CHECKS, LOGO_SIZE_CASES, LOGO_URL_CASES } from "@/lib/logo.cases";
 import { formatQty } from "@/lib/formatQty";
 import { FORMAT_QTY_CASES } from "@/lib/formatQty.cases";
+import { SYNC_CASES, syncCaseResult } from "@/lib/syncStep.cases";
 import { COUNTER_CASES, STORED_CASES, counterResult, parseStoredResult } from "@/lib/storedData.cases";
 import { detectLang } from "@/lib/detectLang";
 import { DETECT_LANG_CASES } from "@/lib/detectLang.cases";
@@ -117,12 +118,20 @@ function useXlsxResults(): Result[] {
     XLSX_CASES.map(([name, expected]) => ({ input: name, expected, actual: "…", pass: false })),
   );
   useEffect(() => {
-    Promise.all(
-      XLSX_CASES.map(async ([name, expected]) => {
+    let stopped = false;
+    (async () => {
+      const done: Result[] = [];
+      // One at a time: some checks are timed, and must not count the work of the others.
+      for (const [name, expected] of XLSX_CASES) {
         const actual = await XLSX_CHECKS[name]().catch((e: Error) => `შეცდომა: ${e.message}`);
-        return { input: name, expected, actual, pass: actual === expected };
-      }),
-    ).then(setResults);
+        if (stopped) return;
+        done.push({ input: name, expected, actual, pass: actual === expected });
+      }
+      setResults(done);
+    })();
+    return () => {
+      stopped = true;
+    };
   }, []);
   return results;
 }
@@ -321,6 +330,10 @@ export function TestResults() {
         ...runSuite(parseStoredResult, STORED_CASES, []),
         ...runSuite(([c, f]: readonly [number, number]) => String(counterResult(c, f)), COUNTER_CASES.map(([c, f, e]) => [[c, f] as const, String(e)] as const), []),
       ],
+    },
+    {
+      title: t.testsPage.suites.sync,
+      results: runSuite(syncCaseResult, SYNC_CASES.map(([name, , step]) => [name, step] as const), []),
     },
     {
       title: t.testsPage.suites.latinToGeorgian,

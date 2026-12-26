@@ -27,12 +27,12 @@
 - **Send to client:** after saving the PDF, a ready e-mail (Gmail or your mail app) opens with the client's address and the text filled in.
 - **Amount in Georgian words** ("ორას ორმოცდათოთხმეტი ლარი და სამოცდაათი თეთრი"), built from scratch for the Georgian base-20 number system.
 - **Business dashboard:** income by week, month and year, best and worst periods, money still owed, top clients and products, an activity timeline. The SVG charts are drawn by hand, with no chart library.
-- **Your data, your file:** everything stays in the browser. One click saves it all to an Excel file; edit clients and prices there and open the file again later or on another device.
+- **Your data, your choice:** without signing in, everything stays in the browser. Optional Google sign-in saves it to your account and syncs your devices; you can delete it from the account at any time. One click also saves it all to an Excel file; edit clients and prices there and open the file again later or on another device.
 - **Fast input:** an on-screen number pad that also calculates (`25×17`), live Latin→Georgian typing, a calendar picker, a ⌘K command palette and single-key shortcuts.
 - **English, Georgian and Russian**, dark mode, installable as an app (PWA), works offline and on phones from 320 px wide.
 
 ## Quality
-- **Every push runs lint, type checks, ~600 unit tests and 45 Playwright browser tests; a red check stops the deploy.**
+- **Every push runs lint, type checks, ~600 unit tests and 50+ Playwright browser tests; a red check stops the deploy.**
   - Unit tests cover every pure function. The same cases also run live in the browser on [`/tests`](https://giorgi200706.github.io/invoiceDesk/tests/).
   - Browser tests cover the main flow (create → issue → paid → correct), backup round trips (including an Excel file edited by a third-party program), keyboard focus, page titles in 3 languages, and no sideways scrolling at 4 screen widths.
 - **QA pass before release:** five parallel review passes (money correctness, security, accessibility and translations, performance/SEO/print, code review) tested the production build. Every finding was reproduced before it was fixed, and the bugs got regression tests. Highlights:
@@ -44,10 +44,10 @@
 
 ## Engineering decisions
 - **Money never uses floating point.** Amounts are integer tetri (1/100 lari), parsed from strings and rounded half-up; totals are capped at the amount-in-words range.
-- **No backend, on purpose.** Data lives in `localStorage` and the user owns a file (Excel) instead of an account. A failed save is never silent, and unreadable data is kept aside, never overwritten.
+- **Local first, cloud optional.** Data lives in `localStorage`, so the app works offline and without an account. Signing in (Firebase) syncs a copy; if two devices changed it, the user picks and the other version is downloaded first. There's no server of my own: database rules let each account reach only its own data. A failed save is never silent, and unreadable data is kept aside, never overwritten.
 - **No PDF library.** The A4 sheet is HTML/CSS printed by the browser, which gives a vector PDF with correct Georgian text for free.
 - **Files from outside are untrusted.** The hand-written .xlsx reader caps sizes and rows and scans linearly (no zip bombs, no regex freezes). CSV export guards against formula injection.
-- **Static and private.** It's a static export on GitHub Pages with a Content-Security-Policy, self-hosted fonts and no analytics, so nothing leaves the browser.
+- **Static and private.** It's a static export on GitHub Pages with a Content-Security-Policy, self-hosted fonts and no analytics. Your data leaves the browser only if you sign in.
 - **Every decision is written down:** 30+ decision records in [`docs/ai/decisions.md`](docs/ai/decisions.md), with the reasons and the trade-offs.
 
 ## Project structure
@@ -73,7 +73,7 @@ I built this product with Claude Code as a pair programmer and dev manager. I se
 - QA findings become tests, so the same bug can't come back.
 
 ## Known limitations
-- Data stays in one browser until you save the Excel file; there's no sync between devices (that would need accounts and a backend).
+- Without signing in, data stays in one browser until you save the Excel file. An account holds up to 1 MB (about 750 invoices).
 - The PDF is attached to the e-mail by hand (the browser's print dialog makes the PDF).
 - This is not the official rs.ge VAT tax invoice; it's an invoice/bill for clients.
 

@@ -6,9 +6,10 @@ import { fmt } from "@/i18n";
 import { formatDisplayDate } from "@/lib/calendar";
 import { daysSince, keepLogo, needsBackup, parseBackup, toWorkbook, fromWorkbook, type Skipped, type WorkbookError } from "@/lib/backup";
 import { toCsv } from "@/lib/csv";
+import { isEmpty } from "@/lib/storedData";
 import { go } from "./shell/nav";
 import { focusHeading } from "./invoice/ui";
-import { type Data, markBackedUp, newId, openDemo, replaceAll, todayIso, useData, useLastBackup } from "./store";
+import { type Data, markBackedUp, newId, openDemo, replaceAll, todayIso, useAccountId, useData, useLastBackup } from "./store";
 
 const btn = "rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40";
 const btn2 = "rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-800";
@@ -50,7 +51,8 @@ export function BackupBanner({ data }: { data: Data }) {
   const when = useWhen();
   const last = useLastBackup();
   const [later, setLater] = useState(() => sessionStorage.getItem("kvitari-backup-later") === "1");
-  if (later || !needsBackup(data.invoices.length, last, todayIso())) return null;
+  const signedIn = !!useAccountId(); // the account has it
+  if (signedIn || later || !needsBackup(data.invoices.length, last, todayIso())) return null;
   return (
     // Phones: one short line and two small buttons, so the page does not start 160 px lower on every screen.
     <div role="note" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 sm:px-4 sm:py-3 sm:text-sm print:hidden">
@@ -104,7 +106,7 @@ export function OpenSaved({ data, onRestored }: { data: Data; onRestored?: () =>
   };
 
   const restore = async (p: Pending) => {
-    if (data.seller || data.customers.length || data.products.length || data.invoices.length) await downloadBackup(data);
+    if (!isEmpty(data)) await downloadBackup(data);
     replaceAll(p.data);
     setPending(null);
     setNote({ ok: true, text: b.restored });
@@ -153,7 +155,7 @@ export function BackupCard({ data, bare }: { data: Data; bare?: boolean }) {
   return (
     <section className={`flex flex-col gap-3 ${bare ? "" : "border-t border-gray-200 pt-6 dark:border-gray-800"}`}>
       <h2 className="text-lg font-semibold">{b.heading}</h2>
-      <p className="text-sm text-slate-600 dark:text-slate-300">{b.note}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">{useAccountId() ? b.noteAccount : b.note}</p>
       <p className="text-sm">{fmt(b.last, { when: when(last) })}</p>
       <div className="flex flex-wrap items-center gap-2">
         <button className={btn} onClick={() => downloadBackup(data)}>{b.save}</button>
@@ -173,9 +175,9 @@ export function Welcome({ data }: { data: Data }) {
   const KEY = "kvitari-welcome-dismissed";
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(KEY) === "1");
   const [restored, setRestored] = useState(false);
+  const signedIn = !!useAccountId(); // their work may still be on its way
   if (restored) return <p role="status" className="text-sm text-green-700 dark:text-green-400 print:hidden">{b.restored}</p>;
-  const empty = !data.seller && !data.customers.length && !data.products.length && !data.invoices.length;
-  if (dismissed || !empty) return null;
+  if (dismissed || !isEmpty(data) || signedIn) return null;
   const dismiss = () => { sessionStorage.setItem(KEY, "1"); setDismissed(true); };
   return (
     <section aria-labelledby="welcome-title" className="relative flex flex-wrap items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-4 text-blue-900 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-100 print:hidden">
@@ -196,8 +198,9 @@ export function SaveMenu() {
   const { t } = useT();
   const data = useData();
   const last = useLastBackup();
+  const signedIn = !!useAccountId();
   if (!data) return null;
-  const due = new URLSearchParams(location.search).get("demo") !== "1" && needsBackup(data.invoices.length, last, todayIso());
+  const due = !signedIn && new URLSearchParams(location.search).get("demo") !== "1" && needsBackup(data.invoices.length, last, todayIso());
   return (
     <>
       <button

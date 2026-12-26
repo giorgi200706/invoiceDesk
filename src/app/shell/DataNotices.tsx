@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "../../i18n/LanguageProvider";
+import { SyncNotices } from "../account/SyncNotices";
 import { closeDemo, dismissDamaged, useIsDemo, useStorageProblem } from "../store";
 
 const bar = "flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-1.5 text-xs sm:text-sm print:hidden";
@@ -16,6 +17,7 @@ export function DataNotices() {
   const n = t.dataNotice;
   return (
     <>
+      <SyncNotices />
       {demo && (
         <div role="status" className={`${bar} border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100`}>
           <span className="min-w-[12rem] flex-1 font-medium">{n.demo}</span>

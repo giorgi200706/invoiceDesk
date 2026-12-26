@@ -210,6 +210,9 @@ export function LandingPage({ lang }: { lang: Locale }) {
               <li>
                 <a href={wordsHref} className="inline-flex min-h-8 items-center text-slate-700 hover:underline dark:text-slate-300">{c.footer.words}</a>
               </li>
+              <li>
+                <a href={href(`/privacy/?lang=${lang}`)} className="inline-flex min-h-8 items-center text-slate-700 hover:underline dark:text-slate-300">{c.footer.privacy}</a>
+              </li>
             </ul>
             <ul aria-label={c.footer.languages} className="flex flex-col gap-1">
               {langLinks.map((l) => (

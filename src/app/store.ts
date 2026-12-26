@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { generateDemoData } from "@/lib/demoData";
 import { parseStored, restoredCounter } from "@/lib/storedData";
 
-/** All app data lives in the browser (localStorage). See ADR-7. */
+/** All app data lives in the browser (localStorage). See ADR-7. Signed in: account/sync.ts copies it to the cloud (ADR-33). */
 
 export type PartyKind = "company" | "person";
 
@@ -56,18 +56,34 @@ export type Data = {
 const KEY = "invoice-generator:v1";
 const EMPTY: Data = { seller: null, customers: [], products: [], invoices: [], counter: 0 };
 
+/**
+ * Whose data this browser shows: null = nobody signed in (KEY), else the Firebase user id. Each account has its own
+ * copy, so people sharing a computer never mix. Kept in localStorage so the right copy shows before Firebase loads.
+ */
+const ACCOUNT_KEY = "invoice-desk-account";
+export const accountId = () => {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+};
+const copyKey = (uid: string | null) => (uid ? `${KEY}:account:${uid}` : KEY);
+const metaKey = (uid: string) => `invoice-desk-sync:${uid}`;
+
+let cacheKey = ""; // whose copy is cached: two accounts can have the same (missing) text
 let cacheRaw: string | null = null;
 let cache: Data = EMPTY;
 const listeners = new Set<() => void>();
 
 /** Demo mode = `?demo=1` in this tab's URL. Demo data lives only in memory: never saved, never seen by other tabs. */
-const isDemo = () => new URLSearchParams(window.location.search).get("demo") === "1";
+export const inDemo = () => new URLSearchParams(window.location.search).get("demo") === "1";
 let demoData: Data | null = null;
 
 /** Blocked storage (private mode, policy) throws on access: treat it as empty; `save` then reports the failure. */
 const getRaw = () => {
   try {
-    return localStorage.getItem(KEY);
+    return localStorage.getItem(copyKey(accountId()));
   } catch {
     return null;
   }
@@ -80,9 +96,11 @@ let damagedDismissed = false;
 let canSave = true; // false when unreadable data could not be copied aside: saving would destroy it
 
 function read(): Data {
-  if (isDemo()) return (demoData ??= generateDemoData(todayIso()));
+  if (inDemo()) return (demoData ??= generateDemoData(todayIso()));
   const raw = getRaw();
-  if (raw !== cacheRaw) {
+  const key = copyKey(accountId());
+  if (raw !== cacheRaw || key !== cacheKey) {
+    cacheKey = key;
     cacheRaw = raw;
     cache = EMPTY;
     if (raw) {
@@ -128,17 +146,24 @@ export function update(fn: (d: Data) => Data): boolean {
 
 function save(next: Data): boolean {
   let ok = true;
-  if (isDemo()) demoData = next;
+  if (inDemo()) demoData = next;
   else {
     try {
       if (!canSave) throw new Error("unreadable data not kept aside");
-      localStorage.setItem(KEY, JSON.stringify(next)); // a failed setItem leaves the old value untouched
+      const uid = accountId();
+      if (uid) {
+        // readCopy: a missing or damaged copy counts as version 0, so what follows it never overwrites a good cloud copy unasked.
+        const { rev, declined } = readCopy(uid);
+        setMeta(uid, { rev, declined, dirty: true });
+      }
+      localStorage.setItem(copyKey(uid), JSON.stringify(next)); // a failed setItem leaves the old value untouched
       saveFailed = false;
     } catch {
       // Keep the change in memory so the user can still save it to Excel; storage keeps the last good data.
       saveFailed = true;
       ok = false;
     }
+    cacheKey = copyKey(accountId());
     cacheRaw = getRaw();
     cache = next;
   }
@@ -175,7 +200,7 @@ export function markBackedUp() {
   listeners.forEach((l) => l());
 }
 
-function subscribe(l: () => void) {
+export function subscribe(l: () => void) {
   listeners.add(l);
   window.addEventListener("storage", l); // other tabs
   return () => {
@@ -215,12 +240,12 @@ export function closeDemo() {
   window.location.assign(url);
 }
 
-export const useIsDemo = () => useSyncExternalStore(() => () => {}, isDemo, () => false);
+export const useIsDemo = () => useSyncExternalStore(() => () => {}, inDemo, () => false);
 
 /** Storage trouble to show in the app shell; `unreadable` also reads storage so it is known before any screen reads data. */
 export function useStorageProblem() {
   const failed = useSyncExternalStore(subscribe, () => saveFailed, () => false);
-  const unreadable = useSyncExternalStore(subscribe, () => (isDemo() ? false : (read(), damaged && !damagedDismissed)), () => false);
+  const unreadable = useSyncExternalStore(subscribe, () => (inDemo() ? false : (read(), damaged && !damagedDismissed)), () => false);
   return { failed, unreadable };
 }
 export function dismissDamaged() {
@@ -244,5 +269,79 @@ export function syncDemoFromUrl(): boolean {
     if (JSON.parse(localStorage.getItem(KEY) ?? "null")?.seller?.id === "demo-seller") localStorage.removeItem(KEY);
   } catch {}
   listeners.forEach((l) => l());
-  return isDemo();
+  return inDemo();
 }
+
+// ---- Copies per account, used by account/sync.ts only ----
+
+/** rev = cloud version this copy is based on; dirty = changed since; declined = "don't move the signed-out work here". */
+type Meta = { rev: number; dirty: boolean; declined?: boolean };
+function getMeta(uid: string): Meta {
+  try {
+    const m = JSON.parse(localStorage.getItem(metaKey(uid)) ?? "null");
+    if (Number.isInteger(m?.rev)) return m;
+  } catch {}
+  return { rev: 0, dirty: false };
+}
+const setMeta = (uid: string, m: Meta) => localStorage.setItem(metaKey(uid), JSON.stringify(m));
+
+/** Shows this account's copy from now on; null = signed out. */
+export function setAccountId(uid: string | null) {
+  if (uid === accountId()) return;
+  try {
+    if (uid) localStorage.setItem(ACCOUNT_KEY, uid);
+    else localStorage.removeItem(ACCOUNT_KEY);
+  } catch {} // blocked storage: stays signed out
+  listeners.forEach((l) => l());
+}
+
+export const useAccountId = () => useSyncExternalStore(subscribe, accountId, () => null);
+
+/** An account's copy. Missing or unreadable (read() keeps that text aside) = as on a new device: take the cloud's. */
+export function readCopy(uid: string): Meta & { raw: string | null; data: Data | null } {
+  const raw = localStorage.getItem(copyKey(uid));
+  const data = raw && parseStored(raw);
+  return data ? { ...getMeta(uid), raw, data } : { ...getMeta(uid), rev: 0, dirty: false, raw: null, data: null };
+}
+
+/** Replaces an account's copy. False = storage full, the old copy stays. */
+export function adoptCopy(uid: string, raw: string, rev: number, dirty: boolean): boolean {
+  try {
+    localStorage.setItem(copyKey(uid), raw);
+    setMeta(uid, { ...getMeta(uid), rev, dirty });
+  } catch {
+    return false;
+  }
+  listeners.forEach((l) => l());
+  return true;
+}
+
+/** `raw` is now cloud version `rev`; a change made while it was being sent stays dirty. */
+export const markSynced = (uid: string, rev: number, raw: string) =>
+  setMeta(uid, { ...getMeta(uid), rev, dirty: localStorage.getItem(copyKey(uid)) !== raw });
+
+/** On sign-out: the next person at this computer shouldn't find it. A copy the cloud doesn't have yet is kept. */
+export function forgetCopy(uid: string) {
+  const { rev, dirty, raw } = readCopy(uid);
+  if (!dirty && rev) removeCopy(uid, raw);
+}
+
+/** Only if it still is `raw` (null = nothing stored, so an unreadable copy stays). False = it isn't, nothing removed. */
+export function removeCopy(uid: string, raw: string | null): boolean {
+  if (localStorage.getItem(copyKey(uid)) !== raw) return false;
+  localStorage.removeItem(copyKey(uid));
+  localStorage.removeItem(metaKey(uid));
+  return true;
+}
+
+/** The work made in this browser without signing in. */
+export function getGuest(): { raw: string; data: Data } | null {
+  const raw = localStorage.getItem(KEY);
+  const data = raw && parseStored(raw);
+  return data ? { raw, data } : null;
+}
+/** Only if it still is what was moved to the account. */
+export function removeGuest(raw: string) {
+  if (localStorage.getItem(KEY) === raw) localStorage.removeItem(KEY);
+}
+export const declineGuest = (uid: string) => setMeta(uid, { ...getMeta(uid), declined: true });
