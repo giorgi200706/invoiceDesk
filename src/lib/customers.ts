@@ -1,0 +1,32 @@
+import type { Party } from "../app/store";
+
+/** Two customers with one id (older versions could save that) were edited and deleted together: the later one gets its own. */
+export function uniqueIds(customers: Party[]): Party[] {
+  const seen = new Set<string>();
+  return customers.map((c) => {
+    const id = seen.has(c.id) ? `${c.id}:${c.code}` : c.id;
+    seen.add(id);
+    return id === c.id ? c : { ...c, id };
+  });
+}
+
+/**
+ * ID codes the invoice's buyer may not use: they belong to another saved customer. The same name = the same customer,
+ * even with another id (a restored Excel file gives new ids).
+ */
+export const codesOfOthers = (customers: readonly Party[], buyer: Party): string[] =>
+  customers.filter((c) => c.id !== buyer.id && c.name !== buyer.name.trim()).map((c) => c.code);
+
+/** Saves an invoice's buyer among the customers, by ID code. Never touches another customer. */
+export function rememberCustomer(customers: Party[], buyer: Party, newId: () => string): { buyer: Party; customers: Party[] } {
+  const same = customers.find((c) => c.code === buyer.code);
+  let saved = buyer;
+  if (same && same.id !== buyer.id) {
+    // The customer was typed again, not picked: what was left empty stays as saved.
+    const typed = Object.fromEntries(Object.entries(buyer).filter(([, v]) => v));
+    saved = { ...same, ...typed, id: same.id, createdAt: same.createdAt };
+  } else if (!same && customers.some((c) => c.id === buyer.id)) {
+    saved = { ...buyer, id: newId(), createdAt: undefined }; // picked, then given another code: a new customer
+  }
+  return { buyer: { ...buyer, id: saved.id }, customers: [...customers.filter((c) => c.code !== buyer.code), saved] };
+}

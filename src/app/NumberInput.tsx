@@ -32,6 +32,8 @@ export function NumberInput({ value, onChange, decimals = 2, className, onFocus,
   const [open, setOpen] = useState(false);
   const [expr, setExpr] = useState("");
   const [error, setError] = useState(false);
+  const fresh = useRef(false); // nothing pressed or typed since the pad opened: the first digit replaces the old value
+  const justFocused = useRef(false);
   const [coarse, setCoarse] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
 
@@ -67,6 +69,7 @@ export function NumberInput({ value, onChange, decimals = 2, className, onFocus,
     if (!open) {
       setExpr(value);
       setError(false);
+      fresh.current = true;
       // Pad is 13.5rem wide: open leftwards when there's no room on the right.
       const left = wrapRef.current?.getBoundingClientRect().left ?? 0;
       setAlignRight(left + 216 > window.innerWidth - 12);
@@ -77,14 +80,24 @@ export function NumberInput({ value, onChange, decimals = 2, className, onFocus,
   const evaluated = evaluateExpression(expr);
   const preview = evaluated === null ? null : formatCalcResult(evaluated, decimals);
 
+  const commit = (v: string) =>
+    onChange({ target: { value: v }, currentTarget: { value: v } } as unknown as React.ChangeEvent<HTMLInputElement>);
+
   const press = (k: string) => {
-    setError(false);
-    if (k === "C") setExpr("");
-    else if (k === "⌫") setExpr((p) => p.slice(0, -1));
+    let next = expr;
+    if (k === "C") next = "";
+    else if (k === "⌫") next = expr.slice(0, -1);
     else if (k === "=") {
-      if (preview !== null) setExpr(preview);
-      else setError(true);
-    } else setExpr((p) => p + k);
+      if (preview === null) return setError(true);
+      next = preview;
+    } else next = (fresh.current && /[\d,(]/.test(k) ? "" : expr) + k;
+    fresh.current = false;
+    setError(false);
+    setExpr(next);
+    // The field follows every key, so closing the pad without "Insert" loses nothing. Half an expression ("12+") keeps the last result.
+    const v = evaluateExpression(next);
+    const result = next === "" ? "" : v === null ? null : formatCalcResult(v, decimals);
+    if (result !== null) commit(result);
   };
 
   const insert = () => {
@@ -92,13 +105,14 @@ export function NumberInput({ value, onChange, decimals = 2, className, onFocus,
       setError(true);
       return;
     }
-    onChange({ target: { value: preview }, currentTarget: { value: preview } } as unknown as React.ChangeEvent<HTMLInputElement>);
+    commit(preview);
     close();
   };
 
   // Keep the pad in sync when the user types directly into the field.
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onChange(e);
+    fresh.current = false;
     if (open) setExpr(e.target.value);
   };
 
@@ -113,9 +127,15 @@ export function NumberInput({ value, onChange, decimals = 2, className, onFocus,
         inputMode={coarse ? "none" : (inputMode ?? "decimal")}
         onFocus={(e) => {
           openPad();
+          e.currentTarget.select(); // typing replaces the old value ("1" → "5", not "15")
+          justFocused.current = true;
           onFocus?.(e);
         }}
-        onClick={openPad}
+        onClick={(e) => {
+          openPad();
+          if (justFocused.current) e.currentTarget.select(); // the click that gave focus put the caret back; the next one may place it
+          justFocused.current = false;
+        }}
         onKeyDown={(e) => {
           onKeyDown?.(e);
           if (e.key === "Tab") close();

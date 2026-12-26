@@ -12,7 +12,8 @@ import { go, openInvoice, useRoute } from "./shell/nav";
 import { syncDemoFromUrl, useData } from "./store";
 import { FitToWidth, PriceChanges, PrintActions, StatusBar } from "./invoice/InvoiceActions";
 import { Me } from "./invoice/Me";
-import { NewInvoice, startCopy } from "./invoice/NewInvoice";
+import { formTouched, hasKeptEdits, NewInvoice, startCopy } from "./invoice/NewInvoice";
+import { keep } from "./invoice/kept";
 import { InvoiceList } from "./invoice/InvoiceList";
 import { Customers } from "./invoice/Customers";
 import { Products } from "./invoice/Products";
@@ -27,7 +28,8 @@ export function InvoiceApp() {
   const { tab, invoice } = useRoute();
   const [editing, setEditing] = useState<string | null>(null);
   const viewing = data && invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
-  const editor = !!viewing && editing === viewing.number && isDraft(viewing);
+  // Unsaved edits reopen the editor, so a draft is never issued or printed without them.
+  const editor = !!viewing && isDraft(viewing) && (editing === viewing.number || hasKeptEdits(viewing));
 
   // One title per screen, in the UI language ("Customers · Invoice Desk").
   const title = viewing ? fmt(editor ? t.app.status.editTitle : t.app.invoiceTitle, { n: viewing.number }) : t.app.titles[tab];
@@ -47,6 +49,11 @@ export function InvoiceApp() {
     if (editor) document.querySelector<HTMLElement>("main h1")?.focus();
   }, [editor]);
 
+  // The list's filters last only between the list and its invoices (whose tab is "list" too).
+  useEffect(() => {
+    if (tab !== "list") keep("list", null);
+  }, [tab]);
+
   if (!data) return null;
 
   // Not in demo mode (?demo=1: data in memory only, nothing to lose).
@@ -60,7 +67,10 @@ export function InvoiceApp() {
           key={"edit-" + viewing.number}
           data={data}
           editing={viewing}
-          onCancel={() => setEditing(null)}
+          onCancel={() => {
+            setEditing(null);
+            window.scrollTo(0, 0);
+          }}
           onSaved={(inv) => {
             setEditing(null);
             openInvoice(inv.number);
@@ -74,9 +84,10 @@ export function InvoiceApp() {
     return (
       <main id="main" className="flex flex-col gap-4 p-4 print:p-0">
         {banner}
-        <PrintActions inv={viewing} customers={data.customers} />
+        {/* Keys: an open step (cancel reason, client's e-mail) must not carry over to the next invoice */}
+        <PrintActions key={"print-" + viewing.number} inv={viewing} customers={data.customers} />
         {lang !== "ka" && <p className="text-xs text-slate-600 dark:text-slate-300 print:hidden">{t.app.status.sheetGeorgian}</p>}
-        <StatusBar inv={viewing} replacedBy={data.invoices.find((i) => i.corrects === viewing.number)?.number} onEdit={() => setEditing(viewing.number)} />
+        <StatusBar key={"status-" + viewing.number} inv={viewing} replacedBy={data.invoices.find((i) => i.corrects === viewing.number)?.number} onEdit={() => setEditing(viewing.number)} />
         <PriceChanges inv={viewing} products={data.products} />
         <FitToWidth>
           <InvoiceView inv={viewing} logo={data.seller?.logo} />
@@ -99,11 +110,12 @@ export function InvoiceApp() {
           goMe={() => go("me")}
         />
       )}
+      {invoice && <p role="status" className="text-sm text-amber-700 dark:text-amber-400">{fmt(t.app.list.notFound, { n: invoice })}</p>}
       {tab === "list" && (
         <InvoiceList
           data={data}
           open={(inv) => openInvoice(inv.number)}
-          copy={(inv) => startCopy(inv, data.products)}
+          copy={(inv) => { if (!formTouched() || confirm(t.app.confirmDiscard)) startCopy(inv, data.products); }}
         />
       )}
       {tab === "customers" && <Customers data={data} />}

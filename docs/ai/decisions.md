@@ -21,6 +21,7 @@ Faster delivery, lower token spend: cheapest model/effort that does the job well
 For checking external `{number, georgian}` JSON files on `/tests`. Denominator by digit count (მეათედი/მეასედი/მეათასედი), zero fraction left out, "ათას რვაას" (group nouns drop "ი" when more follows), "ერთი მილიონი".
 
 ## ADR-7: Data in browser localStorage, no backend yet (2026-12-11)
+Extended by ADR-33: still the working copy, now also synced to Firebase for signed-in users.
 Serverless and private per user; one JSON key `invoice-generator:v1`. Downside: one browser only; backup/backend later.
 
 ## ADR-8: Invoice number = `YYYYMMDD-N`, N a global running counter (2026-12-11)
@@ -72,7 +73,7 @@ Was "Kvitari". Latin spelling in all languages. Storage keys keep `kvitari-*` na
 No server and no third-party IP lookup: saved choice → first ka/ru browser language → time zone (Tbilisi → ka, Russian zones → ru) → English. App: applied on first visit, an explicit choice wins. Landing pages never auto-redirect (crawlers need each page); a dismissible "available in your language" banner instead.
 
 ## ADR-19: Demo data lives only in demo mode (2026-12-15)
-User wants demo data only while trying the demo, never in the normal app or other tabs. Demo mode = `?demo=1` in the tab's URL (landing "Try the demo", ⌘K): data generated in memory, edits stay in memory, nothing written to storage, user data never touched, no confirm. On app entry, demo data saved by older versions (seller id `demo-seller`) is removed. Leave by any link without `?demo=1`; the app logo goes to the landing `/`.
+User wants demo data only while trying the demo, never in the normal app or other tabs. Demo mode = `?demo=1` in the tab's URL (landing "Try the demo", ⌘K): data generated in memory, edits stay in memory, nothing written to storage, user data never touched, no confirm. On app entry, demo data saved by older versions (seller id `demo-seller`) is removed. Leave with "Exit demo" (links inside the app keep the demo open, ADR-38).
 
 ## ADR-20: English is the main language (2026-12-15)
 `/` = English landing, `/ka/`, `/ru/` (old `/en/` links now 404); fallback UI language and x-default hreflang are English. Georgian/Russian visitors still get their language in the app (ADR-18).
@@ -130,13 +131,54 @@ User wants the project "ideal and done" before writing a public post. Five paral
 - Files from outside are untrusted: the .xlsx reader caps sizes and rows and scans linearly; any failure ends in the "damaged file" message.
 - Meta CSP (production) and least-privilege CI (only the deploy job gets the Pages token; PRs are checked, not deployed).
 - Accessibility target: 0 axe violations (WCAG 2.1 AA) outside the printed sheet, keyboard focus never lost to the page.
-Open, user's call: a custom domain (today the app shares the github.io origin, so other sites of the same account could read its localStorage); the dashboard's revenue tree puts a week in the month of its Monday, so the first days of a month/year can land in the previous one.
+Open, user's call: a custom domain (today the app shares the github.io origin, so other sites of the same account could read its localStorage). (The other open point, weeks across two months in the revenue tree: ADR-36.)
 
 ## ADR-33: Optional accounts with Firebase, hosting stays on GitHub Pages (2026-12-26)
 User wants Google sign-in and data linked to the account, free, for the portfolio. Firebase (Auth + Firestore) needs no card and doesn't pause; Supabase's free projects pause after a week without activity, so a recruiter could find it broken. GitHub Pages stays: already live, links and SEO keep working. Sign-in is optional, the app and demo work without it. Popup sign-in, because redirect needs the app on Firebase's own domain. Firebase loads when the account menu opens (not on the Google button: a download between click and popup gets the popup blocked) or for someone already signed in.
-Sync: localStorage stays the working copy (offline works, screens unchanged); one Firestore document per account (≤ 1 MB, ~750 invoices) with a version number that rises by one per save, enforced by `firestore.rules`. Rules that must hold:
+Hosting (asked again and checked 2026-12-26): "adding a backend" did not mean new hosting. The browser talks to Firebase directly. Server code is needed only for a secret key or work done while the app is closed (automatic e-mails, payments, scheduled reminders). Suggested then, not decided: one Cloudflare Worker (free, 100,000 requests a day) beside the site. Vercel's free plan is non-commercial only.
+Sync: localStorage stays the working copy (offline works, screens unchanged); one Firestore document per account, holding everything and sent whole on each save, not one record per invoice (≤ 1 MB, ~750 invoices) with a version number that rises by one per save, enforced by `firestore.rules`. Rules that must hold:
 - If two devices changed the data, nothing is overwritten: the user picks, and the dropped copy is downloaded as Excel first. The counter is the higher of the two (ADR-8).
 - A missing or damaged browser copy never replaces a good cloud copy.
 - Each account has its own browser copy; on sign-out it is removed once the cloud has everything. Work made without signing in moves to an account only if the user agrees.
 - Demo data never reaches an account.
 - Deleting account data (user's request, 2026-12-26) saves an empty document as the next version instead of removing it. With the document gone, another device would send its copy back, and versions restarting at 1 could make an old copy look current. Other devices ask: save it again or delete it here too. An Excel copy is downloaded before every deletion. The Firebase sign-in record stays (deleting it needs a fresh Google login); the privacy page says so.
+
+## ADR-34: Sign-in page and profile page instead of the header popup (2026-12-26)
+User's request and choices: the header's profile button leads to a page, not a popup. Signed out → `/signin/` (Google; e-mail added by ADR-35; "Continue without an account" leads to the app). Signed in → `/profile/`: account, sync status, sign out, save / open Excel, delete my data. Not chosen: CSV or merging import on the profile, deleting the sign-in record. The header's Save / Open button is gone (user, 2026-12-27: less important now that there are accounts); saving and opening Excel stays on My details (works without an account) and on the profile. Replaces ADR-33's "Firebase loads when the account menu opens": it now loads with the sign-in page, for the same pop-up reason.
+In-app screens change the URL with `history.pushState`, not `location.hash =`: Next ignores entries it didn't create, so Back from another page changed the URL but kept that page on screen.
+The header logo opens the app (`/app/`, New invoice), no longer the landing page (user, 2026-12-26). In the demo it stays in the demo; "Exit demo" leaves it. The landing page is reached with "About" (bottom of the rail, phones: More), in the UI language.
+
+## ADR-35: E-mail and password next to Google (2026-12-26)
+User's request: sign up and sign in with e-mail and password on the same page, same fields, Google stays; check the e-mail and require a capital letter and a number, "as in popular websites". One form with a Sign in / Sign up switch; the Google button does both. New passwords: 8+ characters, A–Z, 0–9. Checked in the browser only, and only when signing up: Firebase itself enforces 6 characters, and its reset page accepts those, so signing in must not apply our rules.
+- "Forgot password?" sends Firebase's reset e-mail; without it a forgotten password would mean lost work. The answer never says whether the address has an account.
+- The e-mail is checked for its format, not confirmed with a link. Consequence: if someone signs up with a password and later uses Google with the same address, Firebase keeps the account but drops the unconfirmed password (reset sets a new one).
+- Username of an account with a password = the part of the e-mail before "@", even if it was also used with Google (user, 2026-12-26). Google-only accounts show the Google name.
+- Change password is on the profile, only for accounts that have a password; it asks for the current one, so an open browser alone is not enough to take over the account (user asked for the function, 2026-12-26).
+- Needs the Email/Password provider switched on in the Firebase console.
+
+## ADR-36: Income tree by calendar month; the sheet says "created electronically" (2026-12-27)
+User's choices after a page-by-page review:
+- The dashboard showed two different sums for the same month, because the tree put a whole week in the month of its Monday. Now a week across two months is split and each month shows only its own days, so the tree, the charts and "This month" agree.
+- The line under the seller's signature is "შექმნილია ელექტრონულად" (was "ელექტრონულად ხელმოწერილია", signed electronically): the signature is only a visual (ADR-14).
+
+## ADR-37: Typed work is kept, not guarded by a "leave?" question; customers are matched by ID code (2026-12-27)
+From the UI/UX test (7 serious bugs, each with a test in `e2e/mixups.e2e.ts`):
+- Unsaved draft edits, My details and the open customer form stay in this tab (sessionStorage, `invoice/kept.ts`) until saved or cancelled. Not a warning on leaving: the browser's Back can't be stopped reliably, and the new-invoice form already works this way (ADR-24). A draft with unsaved edits always opens in the editor, so it can't be issued or printed without them. Kept edits are dropped if the saved record has changed since.
+- Only what replaces typed work asks first: "Copy as new", "Start over", Edit on another customer.
+- An invoice's buyer can't use an ID code that belongs to a customer with another name. The same name and code = the same customer (Excel restore gives new ids), and what was left empty stays as saved. A picked customer given a new code becomes a new customer.
+- Number pad: the field follows every key, "Insert" only closes the pad; the first digit replaces the old value.
+
+## ADR-38: Medium bugs from the UI/UX test (2026-12-27)
+Tests: `e2e/fixes.e2e.ts`. What the code doesn't explain:
+- A new invoice left open takes the products' current prices when it is opened again; a saved draft keeps its own prices, and can keep a product that was deleted since. A new invoice can't use a deleted product.
+- A note longer than 3 printed lines only warns (the sheet still cuts it): the form measures it with the sheet's own text style.
+- Payment date: from the invoice date to today. An invoice dated ahead can only be paid on its own date.
+- A discount that makes the total 0,00 is refused, by percent as well as by agreed total.
+- Adding a product with a name already in the list is refused (it used to replace the price silently); prices change with "Edit price".
+- The invoice list keeps its search, filters and sorting only between the list and its invoices; any other screen resets them.
+
+## ADR-39: Small bugs from the UI/UX test (2026-12-27)
+Tests: `e2e/fixes.e2e.ts`. What the code doesn't explain:
+- "Weakest" week or month is shown only when something is below the best one; with one active month there is nothing to compare.
+- One 404 page for the whole site (`global-not-found.tsx`) needs Next's experimental `globalNotFound` flag, because each language has its own root layout. Check it when Next is upgraded. GitHub Pages serves it as `404.html`.
+- Discount and VAT options are real radio inputs, so arrow keys and the single Tab stop come from the browser. The one-letter shortcuts work while a radio has focus.

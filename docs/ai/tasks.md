@@ -1,23 +1,22 @@
 # Tasks
 
 ## Now
-- Accounts (ADR-33): on branch `accounts`, committed, not pushed or published (pushing `main` deploys the site). Google sign-in works (user tested locally 2026-12-26); cloud sync works on the live Firebase project (tests below).
-  1. Testing with the real account: done locally 2026-12-26 on the live Firebase project (move of signed-out work, save, restore from the cloud, offline and back, conflict on two devices, sign-out, strangers and another account's data refused).
-  2. Landing texts say sign-up is optional: done. Search Console: after publishing.
-  3. Done: privacy page, "Delete my data from the account", README and logo hint corrected. For the user: check the Georgian and Russian privacy text; contact is public GitHub issues (a private address would be better); sign-in records are removed by hand in the Firebase console on request.
-  4. **Start here:** publish (only when the user says so), then test on the live address incl. iPhone Safari pop-ups.
+- Sign-in page with Google and e-mail/password, profile page (ADR-34, 35): on branch `profile`, not published. For the user: check the new Georgian and Russian texts; try a real e-mail sign-up and password reset (Email/Password must be on in the Firebase console).
+- Accounts (ADR-33) are live since 2026-12-26. Google sign-in on a computer: tested by the user. **Still to test on the live address** (needs the user's Google account): sign-in in iPhone Safari (pop-ups), "Delete my data" with a spare account.
+- For the user: check the Georgian and Russian privacy text; contact is public GitHub issues (a private address would be better). Sign-in records are removed by hand in the Firebase console on request.
+- Hosting: nothing to find or move (checked 2026-12-26). GitHub Pages serves the site, Firebase is the backend, both free; there is no server of our own (ADR-33).
 
 ## Next
 - Portfolio plan (in order; LinkedIn post is live since 2026-12-21, feedback comes in its comments): case-study page "How I built this with AI" → custom domain → real users.
 - User feedback on the invoice prototype.
 
 ## Backlog
-- Decisions for the user (ADR-32): custom domain (own origin for localStorage); dashboard revenue tree by calendar month instead of week-of-Monday.
-- From QA, small: duplicate-code check on the new-invoice buyer form; Delete draft / Correct still use the browser's confirm(); IDN e-mail domains not accepted; long Georgian tab labels truncated at 320 px.
+- Decisions for the user (ADR-32): custom domain (own origin for localStorage).
+- From QA, small: Delete draft / Correct still use the browser's confirm(); IDN e-mail domains not accepted.
 - Business analytics (user's ideas): returning vs one-time clients, client/product "drivers" (share of revenue, Pareto), products bought together, seasonality, clients who stopped buying. Demo data already has these patterns.
 - VAT follow-ups (ADR-27): 0% / VAT-free products, credit notes if VAT payers need them; landing/FAQ line about VAT (say it is not the rs.ge tax invoice).
-- From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). Products page still silently replaces a product with the same name. From the QA report: on a failed save, highlight and focus the bad invoice line.
-- Send with the PDF attached (ADR-29 follow-ups): in-browser PDF + phone Share sheet; direct Gmail sending needs a backend. "Sent on" date and reminder e-mails, with due dates.
+- From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). From the QA report: on a failed save, highlight and focus the bad invoice line.
+- Send with the PDF attached (ADR-29 follow-ups): in-browser PDF + phone Share sheet; direct Gmail sending needs server code, which Firebase sign-in + Firestore don't give us (ADR-33, Hosting). "Sent on" date and reminder e-mails, with due dates.
 - Maybe: install hint for Safari/iPhone (no install prompt there).
 
 ## Done
@@ -28,7 +27,7 @@
 - 2026-12-18: "Send to client" (ADR-29): after Save as PDF (or by its button) Gmail / the mail app opens with the client address, subject and Georgian text; the user attaches the PDF. A missing address is typed there and saved on the customer.
 - 2026-12-18: Playwright browser tests (ADR-28): `npm run e2e`, 30 tests for the backup QA plan (A–F); fixed the missing "Your work is back." after a restore from the welcome card.
 - 2026-12-18: VAT 18% (ADR-27): seller "VAT payer" checkbox, prices include VAT by default or VAT on top per invoice, VAT rows on the form and sheet, "დღგ-ს გადამხდელი" by the seller code, VAT in backups (JSON, Excel, CSV). Needed: Georgian VAT payers couldn't use the tool without it.
-- 2026-12-18: Backup is one Excel file (ADR-26): save my work / open saved file, editable customers, products and my details, edited invoices refused, welcome card on an empty app. Tested with a file re-saved by real Excel: fixed prices Excel stores as 2.2000000000000002, and a restored demo-mode file being deleted on the next load. 2026-12-18: the user wants Save/Open shown more: "Save / Open" button in the app header on every page, landing feature card and FAQ answer about it.
+- 2026-12-18: Backup is one Excel file (ADR-26): save my work / open saved file, editable customers, products and my details, edited invoices refused, welcome card on an empty app. Tested with a file re-saved by real Excel: fixed prices Excel stores as 2.2000000000000002, and a restored demo-mode file being deleted on the next load. Landing feature card and FAQ answer about it.
 - 2026-12-15: Backup (ADR-25): JSON download/restore (replace, safety copy first), invoice list CSV, customers/products CSV export + import with a skipped-row report, reminder banner after 7 days without a backup, ⌘K "Download backup".
 - 2026-12-15 (QA report fixes): Georgian keyboard off by default in EN/RU; "Issue" and "Mark as paid" open a confirm step on the page (no browser popup: some browsers auto-accept those); Print's "Issue it now?" says it locks; language switch updates `?lang=`; invoice list shows 50 at a time ("Show more") + "Clear filters"; note that the sheet is always Georgian; product field hint.
 - 2026-12-15: Invoice user stories (product.md). Correct button, print as draft (watermark), mark as paid / unpaid, status filter, dashboard "Waiting for payment" + drafts, form kept while typing, "+ New product" in the form, negative money format fixed (ADR-24).

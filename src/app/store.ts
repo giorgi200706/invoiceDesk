@@ -241,6 +241,9 @@ export function closeDemo() {
 }
 
 export const useIsDemo = () => useSyncExternalStore(() => () => {}, inDemo, () => false);
+/** For links between app pages, so the demo stays open. */
+export const DEMO_QUERY = "?demo=1";
+export const useDemoQuery = () => (useIsDemo() ? DEMO_QUERY : "");
 
 /** Storage trouble to show in the app shell; `unreadable` also reads storage so it is known before any screen reads data. */
 export function useStorageProblem() {

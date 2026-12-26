@@ -7,11 +7,13 @@ import { TextInput } from "../GeorgianMode";
 import { buildIndex, searchIndex } from "@/lib/search";
 import { type Data, type Party, emptyParty, update } from "../store";
 import { input, btn, btn2, tap, focusHeading } from "./ui";
-import { Field, FixSummary, PartyFields, cleanParty, partyOk, useFocusFirstInvalid } from "./Me";
+import { keep, loadKept } from "./kept";
+import { Field, FixSummary, PartyFields, cleanParty, partyOk, partyTyped, useFocusFirstInvalid } from "./Me";
 
 export function Customers({ data }: { data: Data }) {
   const { t } = useT();
-  const [edit, setEdit] = useState<Party | null>(null);
+  const [edit, setEditState] = useState<Party | null>(() => loadKept("customer"));
+  const setEdit = (p: Party | null) => { setEditState(p); keep("customer", p); };
   const [tried, setTried] = useState(false);
   const [q, setQ] = useState("");
   const [saved, setSaved] = useState("");
@@ -29,6 +31,11 @@ export function Customers({ data }: { data: Data }) {
   const open = (p: Party | null) => { setEdit(p); setTried(false); setSaved(""); refocus.current = !p; };
   // The ID code identifies a customer (Excel restore keys on it): no two customers share one.
   const takenCodes = edit ? data.customers.filter((x) => x.id !== edit.id).map((x) => x.code) : [];
+  const typed = () => {
+    if (!edit) return false;
+    const before = data.customers.find((x) => x.id === edit.id);
+    return before ? JSON.stringify(before) !== JSON.stringify(edit) : partyTyped(edit);
+  };
   const save = () => {
     if (!edit) return;
     setTried(true);
@@ -66,7 +73,7 @@ export function Customers({ data }: { data: Data }) {
         {shown.map((c) => (
           <li key={c.id} className="flex items-center gap-3 py-2">
             <span className="flex-1">{c.name} <span className="text-slate-600 dark:text-slate-300">{c.code} {c.address}</span></span>
-            <button className={`${tap} text-xs text-slate-700 dark:text-slate-200`} aria-label={`${t.app.edit}: ${c.name}`} onClick={() => open({ ...c })}>{t.app.edit}</button>
+            <button className={`${tap} text-xs text-slate-700 dark:text-slate-200`} aria-label={`${t.app.edit}: ${c.name}`} onClick={() => { if (!typed() || confirm(t.app.confirmDiscard)) open({ ...c }); }}>{t.app.edit}</button>
             <button className={`${tap} text-xs text-red-700 dark:text-red-400`} aria-label={`${t.app.delete}: ${c.name}`} onClick={() => {
               if (!confirm(fmt(t.app.confirmDeleteItem, { name: c.name }))) return;
               if (newBtn.current) newBtn.current.focus(); else focusHeading(); // this button is about to go

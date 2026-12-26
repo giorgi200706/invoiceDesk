@@ -9,6 +9,7 @@ import { TextInput } from "../GeorgianMode";
 import { BackupCard } from "../Backup";
 import { type Data, type Party, emptyParty, update } from "../store";
 import { go } from "../shell/nav";
+import { keep, loadKept } from "./kept";
 import { input, btn, btn2 } from "./ui";
 
 /* ---------- party form (seller, customer) ---------- */
@@ -126,6 +127,9 @@ export const cleanParty = (p: Party): Party => ({
   email: p.email.trim(), iban: p.iban.replace(/\s/g, "").toUpperCase(),
 });
 
+/** Anything typed into an empty party form. */
+export const partyTyped = (p: Party) => !!(p.name || p.code || p.address || p.phone || p.email);
+
 /* ---------- logo ---------- */
 
 /** Any browser image (SVG too) → small PNG (if it has transparency) or JPEG data URL, or null if it is no image / too big. */
@@ -201,19 +205,23 @@ export function Me({ data }: { data: Data }) {
   // a restore (Open saved file) replaces the form too instead of leaving stale values that Save would write back.
   const sellerKey = JSON.stringify(seller ?? null);
   const [blank] = useState(emptyParty);
-  const [draft, setDraft] = useState<{ key: string; p: Party } | null>(null);
+  const [draft, setDraft] = useState<{ key: string; p: Party } | null>(() => {
+    const p = loadKept<Party>("me", sellerKey);
+    return p && { key: sellerKey, p };
+  });
   const p = draft && draft.key === sellerKey ? draft.p : seller ?? blank;
   const [saved, setSaved] = useState(false);
   const [first, setFirst] = useState(false); // the very first save: point to the next step
   const [tried, setTried] = useState(false);
   const [formRef, focusInvalid] = useFocusFirstInvalid();
-  const edit = (x: Party) => { setDraft({ key: sellerKey, p: x }); setSaved(false); };
+  const edit = (x: Party) => { setDraft({ key: sellerKey, p: x }); keep("me", x, sellerKey); setSaved(false); };
   const save = () => {
     setTried(true);
     if (!partyOk(p, true)) return focusInvalid();
     const firstTime = !seller;
     if (!update((d) => ({ ...d, seller: cleanParty(p) }))) return; // storage full: the app shows why; nothing is saved
     setDraft(null);
+    keep("me", null);
     setSaved(true);
     setFirst(firstTime);
   };
@@ -232,6 +240,7 @@ export function Me({ data }: { data: Data }) {
         <button className={btn} onClick={save}>{t.app.save}</button>
         {tried && !partyOk(p, true) && <FixSummary p={p} withIban />}
         <span role="status" className="text-sm font-medium text-green-700 dark:text-green-400">{saved && `✓ ${t.app.saved}`}</span>
+        {draft?.key === sellerKey && <span className="text-sm text-amber-700 dark:text-amber-400">{t.app.unsaved}</span>}
       </div>
       {saved && first && (
         <div className="flex flex-wrap items-center gap-3 text-sm">

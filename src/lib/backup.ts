@@ -6,6 +6,7 @@
 
 import type { Data, Invoice, Party, Product } from "../app/store";
 import { lineTotalTetri, parseQuantity, priceToTetri, tetriToAmountString } from "./invoice";
+import { uniqueIds } from "./customers";
 import { isLogoDataUrl } from "./logo";
 import type { Cell, Sheet } from "./xlsx";
 import { xmlText } from "./xmlText";
@@ -89,7 +90,7 @@ export function parseBackup(text: string): { data: Data; exportedAt: string } | 
   const invoices = d.invoices as Invoice[];
   const data: Data = {
     seller: d.seller as Party | null,
-    customers: d.customers as Party[],
+    customers: uniqueIds(d.customers as Party[]),
     products: d.products as Product[],
     invoices: invoices.map((i) => ({ ...i, note: i.note ?? "" })),
     counter: Math.max(d.counter as number, ...invoices.map((i) => counterOf(i.number))),

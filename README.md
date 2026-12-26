@@ -27,7 +27,7 @@
 - **Send to client:** after saving the PDF, a ready e-mail (Gmail or your mail app) opens with the client's address and the text filled in.
 - **Amount in Georgian words** ("ორას ორმოცდათოთხმეტი ლარი და სამოცდაათი თეთრი"), built from scratch for the Georgian base-20 number system.
 - **Business dashboard:** income by week, month and year, best and worst periods, money still owed, top clients and products, an activity timeline. The SVG charts are drawn by hand, with no chart library.
-- **Your data, your choice:** without signing in, everything stays in the browser. Optional Google sign-in saves it to your account and syncs your devices; you can delete it from the account at any time. One click also saves it all to an Excel file; edit clients and prices there and open the file again later or on another device.
+- **Your data, your choice:** without signing in, everything stays in the browser. Optional sign-in (Google, or e-mail and password) saves it to your account and syncs your devices; you can delete it from the account at any time. One click also saves it all to an Excel file; edit clients and prices there and open the file again later or on another device.
 - **Fast input:** an on-screen number pad that also calculates (`25×17`), live Latin→Georgian typing, a calendar picker, a ⌘K command palette and single-key shortcuts.
 - **English, Georgian and Russian**, dark mode, installable as an app (PWA), works offline and on phones from 320 px wide.
 

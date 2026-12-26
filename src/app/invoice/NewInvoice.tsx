@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sanitizeAmountInput } from "@/lib/amountToGeorgianWords";
 import { DISCOUNTS, discountFromTotal, discountTetri, formatPct, formatTetri, invoiceNumber, lineIssue, lineTotalTetri, overLimit, parseDiscountPct, priceToTetri, tetriToAmountString, VAT_PCT, vatTetri } from "@/lib/invoice";
 import { fmt } from "@/i18n";
@@ -8,14 +8,18 @@ import { useT } from "@/i18n/LanguageProvider";
 import { TextArea, TextInput } from "../GeorgianMode";
 import { withoutLogo } from "@/lib/logo";
 import { MAX_INVOICE_LINES } from "@/lib/invoiceLayout";
+import { codesOfOthers, rememberCustomer } from "@/lib/customers";
 import { beforeVatTetri, counterOf, editDraft } from "@/lib/invoiceStatus";
 import { Combobox } from "../Combobox";
 import { DatePicker } from "../DatePicker";
+import { NOTE_LINES, NOTE_TEXT } from "../InvoiceView";
 import { go } from "../shell/nav";
 import { NumberInput } from "../NumberInput";
 import { type Data, type Invoice, type Line, type Party, type Product, emptyParty, newId, todayIso, update } from "../store";
+import { keep, loadKept } from "./kept";
 import { input, btn, btn2 } from "./ui";
-import { Field, PartyFields, cleanParty, partyOk } from "./Me";
+import { MAX_LEN } from "@/lib/validate";
+import { Field, PartyFields, cleanParty, partyOk, partyTyped } from "./Me";
 
 const blankLine = (): Line => ({ name: "", unit: "", qty: "1", price: "" });
 
@@ -58,9 +62,9 @@ function QuickProduct({ products, full, onAdded }: { products: Product[]; full: 
     <div className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3 dark:border-gray-800">
       <div className="grid grid-cols-[minmax(0,1fr)_5rem] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_auto_auto]">
         <Field label={t.app.products.name} error={exists ? t.app.invoice.productExists : undefined}>
-          <TextInput className={input} autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-invalid={exists} />
+          <TextInput className={input} autoFocus maxLength={MAX_LEN.productName} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={exists} />
         </Field>
-        <Field label={t.app.products.unit}><TextInput className={input} value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
+        <Field label={t.app.products.unit}><TextInput className={input} maxLength={MAX_LEN.unit} value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
         <Field label={t.app.products.price}><NumberInput className={input} value={price} onChange={(e) => setPrice(sanitizeAmountInput(e.target.value))} onKeyDown={(e) => e.key === "Enter" && add()} /></Field>
         <button className={btn} disabled={!ok} onClick={add}>{t.app.products.add}</button>
         <button className={btn2} onClick={() => setOpen(false)}>{t.app.cancel}</button>
@@ -69,7 +73,42 @@ function QuickProduct({ products, full, onAdded }: { products: Product[]; full: 
   );
 }
 
-/** The invoice form as typed. Outside edit mode it lives in sessionStorage until saved, so leaving the page loses nothing (ADR-24). */
+/** One option of a radio group. A real radio over the whole pill: the browser gives arrow keys and one Tab stop per group. */
+function Pill({ name, checked, onPick, children }: { name: string; checked: boolean; onPick: () => void; children: ReactNode }) {
+  return (
+    <label
+      className={`relative rounded-full border px-3 py-1 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue-600 ${
+        checked ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+      }`}
+    >
+      <input type="radio" name={name} checked={checked} onChange={onPick} className="absolute inset-0 cursor-pointer appearance-none rounded-full outline-none" />
+      {children}
+    </label>
+  );
+}
+
+/** Warns when the printed sheet would cut the note: lays it out unseen, exactly as printed, and counts the lines. */
+function NoteWarning({ note }: { note: string }) {
+  const { t } = useT();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const el = ref.current!;
+    const ro = new ResizeObserver(() => setCut(Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)) > NOTE_LINES));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <>
+      <div aria-hidden="true" className="invisible relative h-0 overflow-hidden">
+        <p ref={ref} lang="ka" className={`absolute w-[186mm] ${NOTE_TEXT}`}>{note}</p>
+      </div>
+      <p role="status" className="-mt-4 text-sm text-amber-700 empty:hidden dark:text-amber-400">{cut && t.app.invoice.noteCut}</p>
+    </>
+  );
+}
+
+/** The invoice form as typed. It lives in sessionStorage until saved, so leaving the page loses nothing (ADR-24; a draft's edits: ADR-37). */
 type FormState = {
   date: string; buyer: Party; lines: Line[]; note: string;
   discMode: "pct" | "total"; pctText: string; totalText: string;
@@ -80,10 +119,12 @@ const formKey = () => "invoice-desk:form" + (new URLSearchParams(location.search
 const blankForm = (): FormState => ({
   date: todayIso(), buyer: emptyParty(), lines: [blankLine()], note: "", discMode: "pct", pctText: "", totalText: "", vatIncluded: true,
 });
-function loadForm(): FormState {
+/** With `products`, lines get today's prices: they may have changed while the form was closed. */
+function loadForm(products?: Product[]): FormState {
   try {
     const raw = sessionStorage.getItem(formKey());
-    return raw ? { ...blankForm(), ...JSON.parse(raw) } : blankForm();
+    const f: FormState = raw ? { ...blankForm(), ...JSON.parse(raw) } : blankForm();
+    return products ? { ...f, lines: f.lines.map((l) => lineFromProducts(l, products)) } : f;
   } catch {
     return blankForm();
   }
@@ -100,6 +141,15 @@ function discountOf(inv: Invoice): Pick<FormState, "discMode" | "pctText" | "tot
     : { discMode: "pct", pctText: inv.discountPct ? formatPct(inv.discountPct) : "", totalText: "" };
 }
 const sameContent = (inv: Invoice) => ({ buyer: { ...inv.buyer }, lines: inv.lines.map((l) => ({ ...l })), note: inv.note, vatIncluded: inv.vatIncluded ?? true, ...discountOf(inv) });
+
+const isTouched = (f: Pick<FormState, "corrects" | "note" | "buyer" | "lines">) => !!f.corrects || !!f.note || partyTyped(f.buyer) || f.lines.some((l) => l.name);
+/** A new invoice is half filled in: "Copy as new" would replace it. */
+export const formTouched = () => isTouched(loadForm());
+
+/** Edits of a draft that were typed but not saved. They belong to the draft as it was saved then. */
+const loadEdits = (inv: Invoice) => loadKept<FormState>("draft:" + inv.number, JSON.stringify(inv));
+export const hasKeptEdits = (inv: Invoice) => loadEdits(inv) !== null;
+const savedForm = (inv: Invoice): FormState => ({ date: inv.date, corrects: inv.corrects, ...sameContent(inv) });
 
 /** "Copy as new": today's date and today's prices. */
 export function startCopy(inv: Invoice, products: Product[]) {
@@ -120,7 +170,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
   data: Data; editing?: Invoice; onSaved: (inv: Invoice) => void; onCancel?: () => void; goMe: () => void;
 }) {
   const { t, lang } = useT();
-  const [init] = useState<FormState>(() => (editing ? { date: editing.date, ...sameContent(editing) } : loadForm()));
+  const [init] = useState<FormState>(() => (editing ? loadEdits(editing) ?? savedForm(editing) : loadForm(data.products)));
   const [date, setDate] = useState(init.date);
   const [buyer, setBuyer] = useState<Party>(init.buyer);
   const [lines, setLines] = useState<Line[]>(init.lines);
@@ -130,7 +180,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
   const [pctText, setPctText] = useState(init.pctText);
   const [totalText, setTotalText] = useState(init.totalText);
   const [vatIncluded, setVatIncluded] = useState(init.vatIncluded);
-  const [corrects, setCorrects] = useState(editing ? editing.corrects : init.corrects);
+  const [corrects, setCorrects] = useState(init.corrects);
   const [tried, setTried] = useState(false);
   // A failed save moves focus to the first red field, or to the summary when no field is to blame.
   const [failed, setFailed] = useState(0);
@@ -141,14 +191,19 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
     (formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? summaryRef.current)?.focus();
   }, [failed]);
   useEffect(() => {
-    if (!editing) saveForm({ date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects });
+    const form: FormState = { date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects };
+    if (!editing) return saveForm(form);
+    const before = savedForm(editing);
+    const changed = (Object.keys(form) as (keyof FormState)[]).some((k) => JSON.stringify(form[k]) !== JSON.stringify(before[k]));
+    keep("draft:" + editing.number, changed ? form : null, JSON.stringify(editing));
   }, [editing, date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects]);
   const startOver = () => {
+    if (!confirm(t.app.confirmDiscard)) return;
     const b = blankForm();
     setDate(b.date); setBuyer(b.buyer); setLines(b.lines); setNote(b.note);
     setDiscMode(b.discMode); setPctText(b.pctText); setTotalText(b.totalText); setVatIncluded(b.vatIncluded); setCorrects(undefined); setTried(false);
   };
-  const touched = !!corrects || !!note || !!buyer.name || lines.some((l) => l.name);
+  const touched = isTouched({ corrects, note, buyer, lines });
 
   if (!data.seller) {
     return (
@@ -173,20 +228,25 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
     if (agreed === null || agreed > subtotal) discountError = t.app.invoice.agreedTotalError;
     else ({ pct: discountPct, discount } = discountFromTotal(subtotal, agreed));
   }
+  if (!discountError && subtotal > 0 && discount === subtotal) discountError = t.app.invoice.totalZero;
   // VAT after the discount (ADR-27); an agreed total is before any VAT added on top.
   const net = subtotal - discount;
   const vatOn = !!data.seller.vatPayer;
   const vat = vatOn ? vatTetri(net, vatIncluded) : 0;
   const total = vatIncluded ? net : net + vat;
-  const productOf = (l: Line) => data.products.find((p) => p.name === l.name) ?? null;
+  // A saved draft keeps a line whose product was deleted since: it has its own unit and price.
+  const productOf = (l: Line): Product | null =>
+    data.products.find((p) => p.name === l.name) ??
+    (l.name && editing?.lines.some((x) => x.name === l.name) ? { id: "deleted", name: l.name, unit: l.unit, price: l.price } : null);
   // Why the form can't be saved (shown live for amounts, in the summary after a save attempt).
   const issues = lines.map((l) => lineIssue(l.qty, l.price));
   const lineMsg = (i: number) =>
     issues[i] === "zero" ? fmt(t.app.invoice.lineZero, { n: i + 1 }) : issues[i] === "max" ? fmt(t.app.invoice.lineTooBig, { n: i + 1 }) : "";
   const totalMsg = !issues.includes("max") && overLimit(subtotal, total) ? t.app.invoice.totalTooBig : "";
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const takenCodes = codesOfOthers(data.customers, buyer);
   const problems = [
-    !partyOk(buyer) && t.app.fixFields,
+    !partyOk(buyer, false, takenCodes) && t.app.fixFields,
     !dateOk && t.app.invoice.dateRequired,
     lines.some((l, i) => !productOf(l) || issues[i] === "qty" || issues[i] === "price") && t.app.invoice.pickAllLines,
     ...lines.map((_, i) => lineMsg(i)),
@@ -207,9 +267,11 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
   const save = () => {
     setTried(true);
     if (!ok) return setFailed((n) => n + 1);
-    const buyerClean = cleanParty(buyer);
     let saved = null as Invoice | null;
     const stored = update((d) => {
+      // Remember the customer (by ID code) so it is never typed twice. Products are only
+      // picked from the list, so the list itself doesn't change here.
+      const { buyer: buyerClean, customers } = rememberCustomer(d.customers, cleanParty(buyer), newId);
       const fields = {
         date,
         seller: withoutLogo(d.seller!),
@@ -222,9 +284,6 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
         note,
         ...(corrects ? { corrects } : {}),
       };
-      // Remember the customer (by ID code) so it is never typed twice. Products are only
-      // picked from the list, so the list itself doesn't change here.
-      const customers = [...d.customers.filter((c) => c.code !== buyerClean.code), buyerClean];
       if (editing) {
         const r = editDraft(d, editing.number, fields);
         saved = r.inv;
@@ -236,7 +295,8 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
       return { ...d, counter, invoices: [inv, ...d.invoices], customers };
     });
     if (!saved || !stored) return; // storage full: stay on the form, nothing was saved
-    if (!editing) sessionStorage.removeItem(formKey());
+    if (editing) keep("draft:" + editing.number, null);
+    else sessionStorage.removeItem(formKey());
     onSaved(saved);
   };
 
@@ -276,7 +336,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
           )}
           <button className={btn2} title={t.app.invoice.newCustomerHint} onClick={() => setBuyer(emptyParty())}>{t.app.invoice.newCustomer}</button>
         </div>
-        <PartyFields p={buyer} set={setBuyer} showAll={tried} />
+        <PartyFields p={buyer} set={setBuyer} showAll={tried} takenCodes={takenCodes} />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -288,7 +348,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
           </div>
         )}
         <div className="hidden grid-cols-[1fr_4rem_5rem_6rem_6rem_2rem] gap-2 text-xs text-slate-600 dark:text-slate-300 sm:grid">
-          <span>{t.app.invoice.colName}</span><span>{t.app.invoice.colUnit}</span><span>{t.app.invoice.colQty}</span><span>{t.app.invoice.colPrice}</span><span className="text-right">{t.app.invoice.colTotal}</span><span />
+          <span>{t.app.invoice.colName}</span><span>{t.app.invoice.colUnit}</span><span>{t.app.invoice.colQty}</span><span className="text-right">{t.app.invoice.colPrice}</span><span className="text-right">{t.app.invoice.colTotal}</span><span />
         </div>
         {lines.map((l, i) => (
           // Phones: product + ✕ on the first row, unit · qty · price · total on the second.
@@ -370,28 +430,19 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
           <div className="flex flex-col gap-1.5">
             <span id="discount-label" className="text-xs text-slate-600 dark:text-slate-300">{t.app.invoice.discount}</span>
             <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-labelledby="discount-label">
-              {DISCOUNTS.map((p) => {
-                const on = discMode === "pct" && (pctText.trim() ? parseDiscountPct(pctText) : 0) === p;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => {
-                      setDiscMode("pct");
-                      setPctText(p ? String(p) : "");
-                    }}
-                    className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
-                      on
-                        ? "border-blue-600 bg-blue-600 text-white"
-                        : "border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    {p === 0 ? t.app.invoice.discountNone : `${p}%`}
-                  </button>
-                );
-              })}
+              {DISCOUNTS.map((p) => (
+                <Pill
+                  key={p}
+                  name="discount"
+                  checked={discMode === "pct" && (pctText.trim() ? parseDiscountPct(pctText) : 0) === p}
+                  onPick={() => {
+                    setDiscMode("pct");
+                    setPctText(p ? String(p) : "");
+                  }}
+                >
+                  {p === 0 ? t.app.invoice.discountNone : `${p}%`}
+                </Pill>
+              ))}
             </div>
             <div className="grid grid-cols-2 items-end gap-3 sm:flex">
               <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300">
@@ -431,20 +482,9 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
                 <span id="vat-label" className="text-xs text-slate-600 dark:text-slate-300">{fmt(t.app.invoice.vat, { pct: VAT_PCT })}</span>
                 <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-labelledby="vat-label">
                   {([true, false] as const).map((inc) => (
-                    <button
-                      key={String(inc)}
-                      type="button"
-                      role="radio"
-                      aria-checked={vatIncluded === inc}
-                      onClick={() => setVatIncluded(inc)}
-                      className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
-                        vatIncluded === inc
-                          ? "border-blue-600 bg-blue-600 text-white"
-                          : "border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
-                      }`}
-                    >
+                    <Pill key={String(inc)} name="vat" checked={vatIncluded === inc} onPick={() => setVatIncluded(inc)}>
                       {inc ? t.app.invoice.vatIncluded : t.app.invoice.vatOnTop}
-                    </button>
+                    </Pill>
                   ))}
                 </div>
               </div>
@@ -485,10 +525,11 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
       <Field label={t.app.invoice.note}>
         <TextArea className={input} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
+      <NoteWarning note={note} />
 
       <div className="flex items-center gap-3">
         <button className={btn} onClick={save}>{editing ? t.app.status.saveDraft : t.app.invoice.saveAndView}</button>
-        {onCancel && <button className={btn2} onClick={onCancel}>{t.app.cancel}</button>}
+        {onCancel && <button className={btn2} onClick={() => { if (editing) keep("draft:" + editing.number, null); onCancel(); }}>{t.app.cancel}</button>}
       </div>
       {tried && !ok && (
         <div ref={summaryRef} tabIndex={-1} role="alert" className="text-sm text-red-700 dark:text-red-400">

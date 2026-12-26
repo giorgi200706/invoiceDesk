@@ -198,6 +198,9 @@ export function signaturePath(name: string): string {
 function Stamp({ name, code }: { name: string; code: string }) {
   const fid = `rough${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const label = name.length > 30 ? `${name.slice(0, 29)}…` : name;
+  // SVG silently drops letters that don't fit on the arc (126 long), so longer names get smaller ones.
+  // shortcut: 0.75 em per letter fits real names (they average up to 0.64); measure the text if one made of only wide letters (W, Ш) gets cut
+  const fontSize = Math.min(9.5, (126 - 0.4 * label.length) / (0.75 * label.length));
   return (
     <svg
       viewBox="0 0 100 100"
@@ -210,13 +213,13 @@ function Stamp({ name, code }: { name: string; code: string }) {
           <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n" />
           <feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" />
         </filter>
-        <path id={`${fid}arc`} d="M17 50 A33 33 0 0 1 83 50" />
+        <path id={`${fid}arc`} d="M19 61.3 A33 33 0 1 1 81 61.3" />
       </defs>
       <g fill="none" stroke="#1d4ed8" opacity="0.8" className="inv-stamp-ink">
         <circle cx="50" cy="50" r="47" strokeWidth="2.6" />
         <circle cx="50" cy="50" r="42" strokeWidth="0.9" />
         <circle cx="50" cy="50" r="24" strokeWidth="0.8" />
-        <text fill="#1d4ed8" stroke="none" fontSize="9.5" fontWeight="700" letterSpacing="0.4" textAnchor="middle">
+        <text fill="#1d4ed8" stroke="none" fontSize={fontSize} fontWeight="700" letterSpacing="0.4" textAnchor="middle">
           <textPath href={`#${fid}arc`} startOffset="50%">
             {label}
           </textPath>
@@ -257,7 +260,7 @@ function Signatures({ inv, code }: { inv: Invoice; code: string }) {
         <div className="border-t border-slate-700" />
         <div className="mt-1 break-words font-medium">{inv.seller.name}</div>
         <div className="mt-1 text-[8px] leading-snug text-slate-500">
-          ელექტრონულად ხელმოწერილია · {d}.{m}.{y} · კოდი: {code}
+          შექმნილია ელექტრონულად · {d}.{m}.{y} · კოდი: {code}
         </div>
       </div>
       <div>
@@ -272,6 +275,10 @@ function Signatures({ inv, code }: { inv: Invoice; code: string }) {
     </div>
   );
 }
+
+/** The note as printed; the form measures it with the same classes. Keep NOTE_LINES and line-clamp-3 the same. */
+export const NOTE_LINES = 3;
+export const NOTE_TEXT = "whitespace-pre-wrap break-words text-[10px] leading-snug";
 
 function Totals({ inv }: { inv: Invoice }) {
   const net = beforeVatTetri(inv);
@@ -330,7 +337,7 @@ function Totals({ inv }: { inv: Invoice }) {
         </p>
       )}
       {inv.note && (
-        <p className="mt-3 line-clamp-3 w-full whitespace-pre-wrap break-words text-[10px] leading-snug text-slate-600">
+        <p className={`mt-3 line-clamp-3 w-full text-slate-600 ${NOTE_TEXT}`}>
           {inv.note}
         </p>
       )}

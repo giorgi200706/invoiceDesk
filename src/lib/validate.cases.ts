@@ -38,3 +38,15 @@ export const CODE_FREE_CASES: ReadonlyArray<readonly [readonly [string, readonly
   [["", ["404000000"]], true], // empty is the "required" error's job
 ];
 export const UNIT_CASES: ReadonlyArray<readonly [string, boolean]> = [["ც", true], ["კგ", true], [" სთ ", true], ["", false], ["   ", false]];
+
+/** [new password, accepted] */
+export const PASSWORD_CASES: ReadonlyArray<readonly [string, boolean]> = [
+  ["Invoice1", true],
+  ["1nvoicE!", true],
+  ["Pass word 9", true],
+  ["Invoic1", false], // 7 characters
+  ["invoice1", false], // no capital
+  ["Invoices", false], // no number
+  ["ინვოისი12", false], // Georgian has no capitals
+  ["", false],
+];

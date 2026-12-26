@@ -17,7 +17,7 @@ Contractors and freelancers (Georgia first) who must give clients paperwork for 
 - Amounts also written in Georgian words (common on Georgian invoices).
 
 ## Scope now
-Prototype, data stays in the browser: seller profile (company or individual), saved customers and products/services (price editable; issued invoices keep their prices), invoice form with auto date and number, discount (quick 5/10/20%, any %, or an agreed total that gives the %), VAT 18% for VAT payers (prices include VAT by default, or on top), total in Georgian words, print/PDF, "Send to client" (ready Gmail / mail app message, the PDF attached by hand), invoice history with search and filters (CSV export); drafts can be edited, issued invoices are cancelled with a reason and count as 0 (numbers never reused). "Try the demo" shows a realistic sample business without touching the user's data. Keep it simple while prototyping.
+Prototype, data stays in the browser, plus a copy in the user's account if they sign in: seller profile (company or individual), saved customers and products/services (price editable; issued invoices keep their prices), invoice form with auto date and number, discount (quick 5/10/20%, any %, or an agreed total that gives the %), VAT 18% for VAT payers (prices include VAT by default, or on top), total in Georgian words, print/PDF, "Send to client" (ready Gmail / mail app message, the PDF attached by hand), invoice history with search and filters (CSV export); drafts can be edited, issued invoices are cancelled with a reason and count as 0 (numbers never reused). "Try the demo" shows a realistic sample business without touching the user's data. Keep it simple while prototyping.
 
 ## User stories (invoices)
 Nino, a freelancer, 10–30 invoices a month. ✅ done · ⏳ later.
@@ -28,11 +28,11 @@ Nino, a freelancer, 10–30 invoices a month. ✅ done · ⏳ later.
 - Find: search, filters, status filter ✅; a customer's own page ⏳.
 
 ## User stories (backup)
-Data lives only in the browser, so: save your work to one Excel file and continue later from it, on any device ✅; edit customers/products/my details in Excel ✅; invoices stay locked ✅; back up everything in one click ✅; move to a new device by restoring the file ✅; undo a wrong restore (current data downloaded first) ✅; a broken file changes nothing ✅; invoice list to Excel for the accountant ✅; bring clients / price list from Excel (in the saved file) ✅; reminder when there is no recent backup ✅; sync between devices ✅ and deleting the account's data ✅ (ADR-33, not published yet).
+Without an account, data lives only in the browser, so: save your work to one Excel file and continue later from it, on any device ✅; edit customers/products/my details in Excel ✅; invoices stay locked ✅; back up everything in one click ✅; move to a new device by restoring the file ✅; undo a wrong restore (current data downloaded first) ✅; a broken file changes nothing ✅; invoice list to Excel for the accountant ✅; bring clients / price list from Excel (in the saved file) ✅; reminder when there is no recent backup ✅; sync between devices ✅ and deleting the account's data ✅ (ADR-33); sign-in page and profile page ✅ (ADR-34, not published yet).
 
 ## Brand and look
 - Name: Invoice Desk (Latin letters in every language). Tagline: "Invoices in a minute".
-- Branding on every page (header with logo; logo goes to the landing page). Short startup animation once per session (skipped with reduced motion).
+- Branding on every page (header with logo; logo goes to the app's first screen, `/app/`: user's request 2026-12-26). Short startup animation once per session (skipped with reduced motion).
 - Light/dark switch, easy to reach.
 - Must work on phones: nothing may scroll sideways.
 - UI languages: English (main), Georgian, Russian, with a switch. Printed invoice and amount in words stay Georgian.

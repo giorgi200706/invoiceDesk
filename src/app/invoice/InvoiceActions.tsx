@@ -123,7 +123,9 @@ const CORRECTED_REASON = "შესწორებულია, ცვლის 
 
 export function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedBy?: string; onEdit: () => void }) {
   const { t, lang } = useT();
-  const [payDate, setPayDate] = useState(todayIso);
+  // Never before the invoice date (ADR-24) and never in the future; an invoice dated ahead can only be paid on its date.
+  const lastPayDate = todayIso() > inv.date ? todayIso() : inv.date;
+  const [payDate, setPayDate] = useState(lastPayDate);
   const [cancelling, setCancelling] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const issueBtn = useRef<HTMLButtonElement>(null);
@@ -141,7 +143,7 @@ export function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedB
       sessionStorage.removeItem(EDIT_NEXT);
       onEdit();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- when another invoice opens (this component is reused, e.g. after "Correct")
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per invoice (InvoiceApp gives each its own key)
   }, [inv.number]);
   // Escape (or Back) closes an open step and returns focus to the button that opened it. Escape inside the date popover only closes that.
   const closeStep = (opener: "issue" | "pay" | "cancel") => {
@@ -228,8 +230,8 @@ export function StatusBar({ inv, replacedBy, onEdit }: { inv: Invoice; replacedB
       {step === "pay" && !inv.paidOn && (
         <div role="group" aria-labelledby={payLabel} onKeyDown={(e) => onEscape(e, "pay")} className={stepBox}>
           <span id={payLabel}>{fmt(s.payAsk, { n: inv.number, sum: formatTetri(inv.totalTetri) })}</span>
-          <span className="w-44"><DatePicker className={input} value={payDate} min={inv.date} onChange={setPayDate} aria-label={s.paidDate} locale={lang} labels={t.datePicker} /></span>
-          <button className={btn} autoFocus onClick={() => confirmStep(() => update((d) => setPaid(d, inv.number, payDate || todayIso())))}>{s.payConfirmButton}</button>
+          <span className="w-44"><DatePicker className={input} value={payDate} min={inv.date} max={lastPayDate} onChange={setPayDate} aria-label={s.paidDate} locale={lang} labels={t.datePicker} /></span>
+          <button className={btn} autoFocus onClick={() => confirmStep(() => update((d) => setPaid(d, inv.number, payDate)))}>{s.payConfirmButton}</button>
           <button className={btn2} onClick={() => closeStep("pay")}>{t.app.back}</button>
         </div>
       )}
