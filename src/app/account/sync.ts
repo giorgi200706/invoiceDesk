@@ -120,7 +120,12 @@ export function startSync() {
     let timer: ReturnType<typeof setTimeout>;
     subscribe(() => {
       const uid = accountId();
-      if (!uid || inDemo() || !readCopy(uid).dirty) return;
+      if (!uid || inDemo()) return;
+      const { dirty, rev } = readCopy(uid);
+      if (!dirty) {
+        if (rev && state === "waiting") set("saved"); // another tab saved what this one couldn't
+        return;
+      }
       if (state === "saved") set("loading");
       clearTimeout(timer);
       timer = setTimeout(sync, 1000); // several quick changes = one save

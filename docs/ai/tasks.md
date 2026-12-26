@@ -1,10 +1,10 @@
 # Tasks
 
 ## Now
-- Accounts (ADR-33): on branch `accounts`, committed, not pushed or published (pushing `main` deploys the site). Google sign-in works (user tested locally 2026-12-26); cloud sync is built and tested against a fake cloud only.
-  1. **Start here: testing** (user's plan for 2026-12-27). First the user creates the Firestore database (Standard, `(default)`, EU location, production mode) and publishes `firestore.rules`. Then with the real account: a product is saved ("Your work is saved to your account"), reload, second browser, offline and back, a change on two devices, sign-out. Check on the live project that strangers and other accounts are refused (no local emulator: needs a newer Java).
-  2. Texts "sign-up optional" on the landing pages (they still say no sign-up, data stays on your device); Search Console.
-  3. Privacy note, "delete my cloud data", README.
+- Accounts (ADR-33): on branch `accounts`, committed, not pushed or published (pushing `main` deploys the site). Google sign-in works (user tested locally 2026-12-26); cloud sync works on the live Firebase project (tests below).
+  1. Testing with the real account: done locally 2026-12-26 on the live Firebase project (move of signed-out work, save, restore from the cloud, offline and back, conflict on two devices, sign-out, strangers and another account's data refused).
+  2. Landing texts say sign-up is optional: done. Search Console: after publishing.
+  3. **Start here:** privacy note, "delete my cloud data", README (still says everything stays in the browser, no backend, no sync); in-app texts that say data stays in this browser even when signed in (logo hint, welcome card).
   4. Publish, then test on the live address incl. iPhone Safari pop-ups.
 
 ## Next

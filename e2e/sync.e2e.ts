@@ -173,6 +173,22 @@ for (const keep of ["local", "cloud"] as const) {
   });
 }
 
+test("a tab whose save failed shows the work as saved once another tab saves it", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page, context } = await ninoWithWork(cloud, browser);
+  const other = await context.newPage();
+  await other.route(/firestore/, (r) => r.abort());
+  await other.goto("/app/?lang=en#products");
+  await status(other, "nino", WAITING);
+  await page.route(/firestore/, (r) => r.abort());
+  await deleteProduct(page, "კიტრი");
+  await status(page, "nino", WAITING);
+  await other.unroute(/firestore/);
+  await other.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => cloud.docs.get("nino")!.rev).toBe(2);
+  await status(page, "nino", SAVED); // its own requests still fail
+});
+
 test("a damaged browser copy never overwrites the account", async ({ browser }) => {
   const cloud = new Cloud();
   const { page } = await ninoWithWork(cloud, browser);

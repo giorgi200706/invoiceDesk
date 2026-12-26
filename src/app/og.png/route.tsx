@@ -30,7 +30,7 @@ export async function GET() {
           <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: -2 }}>Invoice Desk</div>
         </div>
         <div style={{ marginTop: 56, fontSize: 56, fontWeight: 600 }}>Free invoice generator for Georgia</div>
-        <div style={{ marginTop: 20, fontSize: 36, opacity: 0.9 }}>PDF and print · amount in words · no sign-up</div>
+        <div style={{ marginTop: 20, fontSize: 36, opacity: 0.9 }}>PDF and print · amount in words · sign-up optional</div>
       </div>
     ),
     { width: 1200, height: 630 },
