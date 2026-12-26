@@ -292,6 +292,18 @@ test("an edit made while the last copy is being saved to Excel is not dropped", 
   expect(await keys(page)).toContain(`${KEY}:account:nino`);
 });
 
+test("a copy that can't be read, so can't be backed up, is not deleted", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page } = await ninoWithWork(cloud, browser);
+  cloud.docs.set("nino", { rev: 2, data: "", time: "2026-01-01T00:00:01.000Z" });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText("deleted on another device")).toBeVisible();
+  await page.evaluate((k) => localStorage.setItem(k, "not json {"), `${KEY}:account:nino`);
+  await page.getByRole("button", { name: "Delete it here too" }).click();
+  await expect(page.getByText(/^That didn't work/)).toBeVisible();
+  expect(await page.evaluate((k) => localStorage.getItem(k), `${KEY}:account:nino`)).toBe("not json {");
+});
+
 test("a failed sync action says so and drops nothing", async ({ browser }) => {
   const cloud = new Cloud();
   const { page } = await ninoWithWork(cloud, browser);

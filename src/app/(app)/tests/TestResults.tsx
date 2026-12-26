@@ -118,12 +118,20 @@ function useXlsxResults(): Result[] {
     XLSX_CASES.map(([name, expected]) => ({ input: name, expected, actual: "…", pass: false })),
   );
   useEffect(() => {
-    Promise.all(
-      XLSX_CASES.map(async ([name, expected]) => {
+    let stopped = false;
+    (async () => {
+      const done: Result[] = [];
+      // One at a time: some checks are timed, and must not count the work of the others.
+      for (const [name, expected] of XLSX_CASES) {
         const actual = await XLSX_CHECKS[name]().catch((e: Error) => `შეცდომა: ${e.message}`);
-        return { input: name, expected, actual, pass: actual === expected };
-      }),
-    ).then(setResults);
+        if (stopped) return;
+        done.push({ input: name, expected, actual, pass: actual === expected });
+      }
+      setResults(done);
+    })();
+    return () => {
+      stopped = true;
+    };
   }, []);
   return results;
 }

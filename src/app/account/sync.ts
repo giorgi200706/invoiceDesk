@@ -132,7 +132,7 @@ export async function deleteCloudData(backup: (d: Data) => Promise<void>): Promi
     const cloud = await load(uid);
     if (accountId() !== uid || readCopy(uid).raw !== raw || (cloud?.rev ?? 0) !== rev) throw new Error("changed meanwhile");
     if (cloud && !(await save(uid, rev, DELETED))) throw new Error("changed meanwhile");
-    if (readCopy(uid).raw === raw) removeCopy(uid);
+    if (raw && readCopy(uid).raw === raw) removeCopy(uid); // only what the backup holds
   });
   if (!readCopy(uid).raw) return true;
   await sync();
@@ -152,7 +152,8 @@ export async function dropDeleted(backup: (d: Data) => Promise<void>) {
   const uid = accountId();
   if (!uid) return;
   const { data, raw } = readCopy(uid);
-  if (data) await backup(data);
+  if (!data) throw new Error("no readable copy"); // can't be backed up, so it stays
+  await backup(data);
   if (readCopy(uid).raw !== raw) throw new Error("changed meanwhile"); // not in the backup: try again
   removeCopy(uid);
 }
