@@ -3,13 +3,13 @@
 import { useSyncExternalStore } from "react";
 import { isEmpty, parseStored, restoredCounter } from "@/lib/storedData";
 import { syncStep } from "@/lib/syncStep";
-import { accountId, adoptCopy, type Data, declineGuest, forgetCopy, getGuest, inDemo, markSynced, readCopy, removeGuest, subscribe } from "../store";
+import { accountId, adoptCopy, type Data, declineGuest, getGuest, inDemo, markSynced, readCopy, removeCopy, removeGuest, subscribe } from "../store";
 
 /**
  * Keeps the signed-in account's local copy and its cloud copy the same (ADR-33). Screens only use the store;
  * this watches it and syncs in the background: after a change, on page load, when the tab is shown, when back online.
  */
-export type SyncState = "off" | "loading" | "saved" | "waiting" | "tooBig" | "offer" | "conflict" | "deleted";
+export type SyncState = "off" | "loading" | "saved" | "waiting" | "tooBig" | "offer" | "conflict" | "deleted" | "broken";
 
 // shortcut: one Firestore document holds at most 1 MiB (~750 invoices); split invoices into their own documents when someone gets there
 const MAX_BYTES = 1_000_000;
@@ -72,12 +72,12 @@ async function once() {
     if (readCopy(uid).dirty) again = true; // changed while saving
   } else if (cloud && (step === "pull" || step === "ask")) {
     const data = parseStored(cloud.data);
-    if (!data) throw new Error("unreadable cloud copy"); // never replaces the local one
+    if (!data) return set("broken"); // never replaces the local one
     if (step === "ask") {
       conflict = { uid, rev: cloud.rev, data };
       return set("conflict");
     }
-    if (!adoptCopy(uid, cloud.data, cloud.rev, false)) throw new Error("browser storage full");
+    if (!adoptCopy(uid, cloud.data, cloud.rev, false)) return set("broken"); // browser storage full
   }
   set("saved");
 }
@@ -89,12 +89,12 @@ export const conflictCopies = () => {
 };
 
 /** Ends a conflict. Neither choice rewinds the counter: numbers used on either device are never reused (ADR-8). */
-export function resolveConflict(keep: "local" | "cloud"): Promise<void> {
+export async function resolveConflict(keep: "local" | "cloud"): Promise<void> {
   const both = conflictCopies();
   if (!conflict || !both || accountId() !== conflict.uid) return sync();
   const counter = restoredCounter(both.local.counter, both.cloud.counter);
   const changed = keep === "local" || counter !== both.cloud.counter;
-  adoptCopy(conflict.uid, JSON.stringify({ ...both[keep], counter }), conflict.rev, changed);
+  if (!adoptCopy(conflict.uid, JSON.stringify({ ...both[keep], counter }), conflict.rev, changed)) throw new Error("browser storage full");
   return sync();
 }
 
@@ -102,7 +102,8 @@ export function resolveConflict(keep: "local" | "cloud"): Promise<void> {
 export async function moveGuestWork() {
   const uid = accountId();
   const guest = getGuest();
-  if (!uid || !guest || !adoptCopy(uid, guest.raw, 0, true)) return;
+  if (!uid || !guest) return;
+  if (!adoptCopy(uid, guest.raw, 0, true)) throw new Error("browser storage full");
   await sync();
   if (accountId() === uid && readCopy(uid).rev > 0) removeGuest(guest.raw);
 }
@@ -128,20 +129,15 @@ export async function deleteCloudData(backup: (d: Data) => Promise<void>) {
     const cloud = await load(uid);
     if (accountId() !== uid || readCopy(uid).raw !== raw || (cloud?.rev ?? 0) !== rev) throw new Error("changed meanwhile");
     if (cloud && !(await save(uid, rev, DELETED))) throw new Error("changed meanwhile");
-    dropCopy(uid);
+    removeCopy(uid);
   });
 }
 
-function dropCopy(uid: string) {
-  const { raw, rev } = readCopy(uid);
-  if (raw && adoptCopy(uid, raw, rev, false)) forgetCopy(uid);
-}
-
 /** The data was deleted on another device: put this device's copy back in the account… */
-export function restoreDeleted() {
+export async function restoreDeleted() {
   const uid = accountId();
   const raw = uid && readCopy(uid).raw;
-  if (raw) adoptCopy(uid, raw, 0, true);
+  if (raw && !adoptCopy(uid, raw, 0, true)) throw new Error("browser storage full");
   return sync();
 }
 
@@ -151,7 +147,7 @@ export async function dropDeleted(backup: (d: Data) => Promise<void>) {
   const data = uid && readCopy(uid).data;
   if (!data) return;
   await backup(data);
-  dropCopy(uid);
+  removeCopy(uid);
 }
 
 let started = false;
@@ -165,7 +161,7 @@ export function startSync() {
       if (!uid || inDemo()) return;
       const { dirty, rev } = readCopy(uid);
       if (!dirty) {
-        if (rev && state === "waiting") set("saved"); // another tab saved what this one couldn't
+        if (rev && state === "waiting") set("saved"); // nothing unsent: another tab saved what this one couldn't
         return;
       }
       if (state === "saved") set("loading");

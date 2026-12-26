@@ -71,6 +71,7 @@ export const accountId = () => {
 const copyKey = (uid: string | null) => (uid ? `${KEY}:account:${uid}` : KEY);
 const metaKey = (uid: string) => `invoice-desk-sync:${uid}`;
 
+let cacheKey = ""; // whose copy is cached: two accounts can have the same (missing) text
 let cacheRaw: string | null = null;
 let cache: Data = EMPTY;
 const listeners = new Set<() => void>();
@@ -97,7 +98,9 @@ let canSave = true; // false when unreadable data could not be copied aside: sav
 function read(): Data {
   if (inDemo()) return (demoData ??= generateDemoData(todayIso()));
   const raw = getRaw();
-  if (raw !== cacheRaw) {
+  const key = copyKey(accountId());
+  if (raw !== cacheRaw || key !== cacheKey) {
+    cacheKey = key;
     cacheRaw = raw;
     cache = EMPTY;
     if (raw) {
@@ -160,6 +163,7 @@ function save(next: Data): boolean {
       saveFailed = true;
       ok = false;
     }
+    cacheKey = copyKey(accountId());
     cacheRaw = getRaw();
     cache = next;
   }
@@ -319,7 +323,10 @@ export const markSynced = (uid: string, rev: number, raw: string) =>
 /** On sign-out: the next person at this computer shouldn't find it. A copy the cloud doesn't have yet is kept. */
 export function forgetCopy(uid: string) {
   const { rev, dirty } = readCopy(uid);
-  if (dirty || !rev) return;
+  if (!dirty && rev) removeCopy(uid);
+}
+
+export function removeCopy(uid: string) {
   localStorage.removeItem(copyKey(uid));
   localStorage.removeItem(metaKey(uid));
 }

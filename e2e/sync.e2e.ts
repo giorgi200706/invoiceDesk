@@ -237,6 +237,73 @@ test("deleting without a connection deletes nothing", async ({ browser }) => {
   await expect(page.getByRole("button", { name: "Delete: კიტრი" })).toBeVisible();
 });
 
+test("work too big for the account: deleting removes it from the browser too", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page } = await cloud.device(browser);
+  const big = sampleData();
+  big.invoices[0].note = "x".repeat(1_000_001);
+  await openApp(page, { data: big });
+  await signIn(page, "nino");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Move to my account" }).click();
+  await status(page, "nino", /^Your work is too big/);
+  await page.getByRole("button", { name: "nino", exact: true }).click();
+  await page.getByRole("button", { name: "Delete my data from the account…" }).click();
+  await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Delete my data", exact: true }).click()]);
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  expect((await keys(page)).filter((k) => k.includes("nino"))).toEqual([]);
+});
+
+test("a failed sync action says so and drops nothing", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page } = await ninoWithWork(cloud, browser);
+  cloud.docs.set("nino", { rev: 2, data: "", time: "2026-01-01T00:00:01.000Z" }); // deleted on another device
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    URL.createObjectURL = () => { throw new Error("no download"); };
+  });
+  await page.getByRole("button", { name: "Delete it here too" }).click();
+  await expect(page.getByText(/^That didn't work/)).toBeVisible();
+  expect(await keys(page)).toContain(`${KEY}:account:nino`);
+});
+
+test("an unreadable cloud copy is not called a connection problem, nor saved", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page } = await ninoWithWork(cloud, browser);
+  cloud.docs.set("nino", { rev: 2, data: "not json {", time: "2026-01-01T00:00:01.000Z" });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await status(page, "nino", /couldn't be opened in this browser/);
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage"))); // another tab changed something
+  await status(page, "nino", /couldn't be opened in this browser/);
+  await goTo(page, "products");
+  await expect(page.getByRole("button", { name: "Delete: კიტრი" })).toBeVisible();
+});
+
+test("work that could not be saved never shows to the next person", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page } = await cloud.device(browser);
+  await openApp(page);
+  await signIn(page, "nino");
+  await status(page, "nino", SAVED);
+  await page.evaluate((key) => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k.startsWith(key)) throw new Error("full");
+      set.call(this, k, v);
+    };
+  }, KEY);
+  await goTo(page, "products");
+  await page.getByRole("textbox", { name: "Description" }).fill("Secret");
+  await page.getByRole("textbox", { name: "Price ₾" }).fill("1");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Delete: Secret" })).toBeVisible();
+  await page.getByRole("button", { name: "nino", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete: Secret" })).toHaveCount(0);
+});
+
 test("a damaged browser copy never overwrites the account", async ({ browser }) => {
   const cloud = new Cloud();
   const { page } = await ninoWithWork(cloud, browser);

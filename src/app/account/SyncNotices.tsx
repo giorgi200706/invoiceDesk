@@ -20,11 +20,15 @@ export function SyncNotices() {
   const s = t.account.sync;
   const state = useSync();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
+    setFailed(false);
     try {
       await action();
       focusHeading(); // the pressed button is gone
+    } catch {
+      setFailed(true); // the question stays, so it can be tried again
     } finally {
       setBusy(false);
     }
@@ -37,6 +41,8 @@ export function SyncNotices() {
       await resolveConflict(which);
     });
 
+  const problem = failed && <p role="alert" className="w-full font-medium">{t.account.failed}</p>;
+
   if (state === "tooBig") return <div role="alert" className={bar}>{s.tooBig}</div>;
   if (state === "conflict") {
     return (
@@ -44,6 +50,7 @@ export function SyncNotices() {
         <span className="min-w-[12rem] flex-1">{s.conflict}</span>
         <button type="button" className={btn} disabled={busy} onClick={() => keep("local")}>{s.keepLocal}</button>
         <button type="button" className={btn} disabled={busy} onClick={() => keep("cloud")}>{s.keepCloud}</button>
+        {problem}
       </div>
     );
   }
@@ -53,6 +60,7 @@ export function SyncNotices() {
         <span className="min-w-[12rem] flex-1">{s.deleted}</span>
         <button type="button" className={btn} disabled={busy} onClick={() => run(restoreDeleted)}>{s.restoreDeleted}</button>
         <button type="button" className={btn} disabled={busy} onClick={() => run(() => dropDeleted(downloadBackup).then(signOut))}>{s.dropDeleted}</button>
+        {problem}
       </div>
     );
   }
@@ -62,6 +70,7 @@ export function SyncNotices() {
         <span className="min-w-[12rem] flex-1">{fmt(s.offer, { n: getGuest()?.data.invoices.length ?? 0 })}</span>
         <button type="button" className={btn} disabled={busy} onClick={() => run(moveGuestWork)}>{s.move}</button>
         <button type="button" className={btn} disabled={busy} onClick={() => run(keepGuestWorkApart)}>{s.startEmpty}</button>
+        {problem}
       </div>
     );
   }
