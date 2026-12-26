@@ -322,13 +322,16 @@ export const markSynced = (uid: string, rev: number, raw: string) =>
 
 /** On sign-out: the next person at this computer shouldn't find it. A copy the cloud doesn't have yet is kept. */
 export function forgetCopy(uid: string) {
-  const { rev, dirty } = readCopy(uid);
-  if (!dirty && rev) removeCopy(uid);
+  const { rev, dirty, raw } = readCopy(uid);
+  if (!dirty && rev) removeCopy(uid, raw);
 }
 
-export function removeCopy(uid: string) {
+/** Only if it still is `raw` (null = nothing stored, so an unreadable copy stays). False = it isn't, nothing removed. */
+export function removeCopy(uid: string, raw: string | null): boolean {
+  if (localStorage.getItem(copyKey(uid)) !== raw) return false;
   localStorage.removeItem(copyKey(uid));
   localStorage.removeItem(metaKey(uid));
+  return true;
 }
 
 /** The work made in this browser without signing in. */

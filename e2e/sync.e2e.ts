@@ -304,6 +304,27 @@ test("a copy that can't be read, so can't be backed up, is not deleted", async (
   expect(await page.evaluate((k) => localStorage.getItem(k), `${KEY}:account:nino`)).toBe("not json {");
 });
 
+test("deleting an empty account also forgets \"start empty\": signed-out work is offered again", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page } = await ninoWithWork(cloud, browser);
+  await page.getByRole("button", { name: "nino", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await page.evaluate(([k, d]) => localStorage.setItem(k, d), [KEY, JSON.stringify(sampleData())]);
+  await signIn(page, "gio");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "No, start empty" }).click();
+  await status(page, "gio", SAVED);
+  await page.getByRole("button", { name: "gio", exact: true }).click();
+  await page.getByRole("button", { name: "Delete my data from the account…" }).click();
+  await page.getByRole("button", { name: "Delete my data", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  expect((await keys(page)).filter((k) => k.includes("gio"))).toEqual([]);
+  await signIn(page, "gio");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "No, start empty" })).toBeVisible();
+});
+
 test("a failed sync action says so and drops nothing", async ({ browser }) => {
   const cloud = new Cloud();
   const { page } = await ninoWithWork(cloud, browser);
