@@ -4,8 +4,8 @@
 - Accounts (ADR-33): on branch `accounts`, committed, not pushed or published (pushing `main` deploys the site). Google sign-in works (user tested locally 2026-12-26); cloud sync works on the live Firebase project (tests below).
   1. Testing with the real account: done locally 2026-12-26 on the live Firebase project (move of signed-out work, save, restore from the cloud, offline and back, conflict on two devices, sign-out, strangers and another account's data refused).
   2. Landing texts say sign-up is optional: done. Search Console: after publishing.
-  3. **Start here:** privacy note, "delete my cloud data", README (still says everything stays in the browser, no backend, no sync); in-app texts that say data stays in this browser even when signed in (logo hint, welcome card).
-  4. Publish, then test on the live address incl. iPhone Safari pop-ups.
+  3. Done: privacy page, "Delete my data from the account", README and logo hint corrected. For the user: check the Georgian and Russian privacy text; contact is public GitHub issues (a private address would be better); sign-in records are removed by hand in the Firebase console on request.
+  4. **Start here:** publish (only when the user says so), then test on the live address incl. iPhone Safari pop-ups.
 
 ## Next
 - Portfolio plan (in order; LinkedIn post is live since 2026-12-21, feedback comes in its comments): case-study page "How I built this with AI" → custom domain → real users.

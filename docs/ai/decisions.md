@@ -139,3 +139,4 @@ Sync: localStorage stays the working copy (offline works, screens unchanged); on
 - A missing or damaged browser copy never replaces a good cloud copy.
 - Each account has its own browser copy; on sign-out it is removed once the cloud has everything. Work made without signing in moves to an account only if the user agrees.
 - Demo data never reaches an account.
+- Deleting account data (user's request, 2026-12-26) saves an empty document as the next version instead of removing it. With the document gone, another device would send its copy back, and versions restarting at 1 could make an old copy look current. Other devices ask: save it again or delete it here too. An Excel copy is downloaded before every deletion. The Firebase sign-in record stays (deleting it needs a fresh Google login); the privacy page says so.

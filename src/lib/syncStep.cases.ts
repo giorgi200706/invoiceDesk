@@ -16,6 +16,8 @@ export const SYNC_CASES: ReadonlyArray<readonly [string, Partial<SyncFacts>, Syn
   ["new account, nothing anywhere", { cloudRev: null, localRev: 0, empty: true }, "none"],
   ["new account, signed-out work here", { cloudRev: null, localRev: 0, empty: true, guestWork: true }, "offer"],
   ["new account, first work", { cloudRev: null, localRev: 0, dirty: true }, "push"],
+  ["account data deleted on another device: never sent back unasked", { cloudRev: null }, "deleted"],
+  ["account data deleted elsewhere, changed here", { cloudRev: null, dirty: true }, "deleted"],
   ["everything deleted here: that is a change too", { dirty: true, empty: true }, "push"],
 ];
 

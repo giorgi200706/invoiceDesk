@@ -6,7 +6,8 @@ import { useT } from "@/i18n/LanguageProvider";
 import { downloadBackup } from "../Backup";
 import { focusHeading } from "../invoice/ui";
 import { getGuest } from "../store";
-import { conflictCopies, keepGuestWorkApart, moveGuestWork, resolveConflict, useSync } from "./sync";
+import { signOut } from "./auth";
+import { conflictCopies, dropDeleted, keepGuestWorkApart, moveGuestWork, resolveConflict, restoreDeleted, useSync } from "./sync";
 
 const bar =
   "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-300 bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100 print:hidden";
@@ -43,6 +44,15 @@ export function SyncNotices() {
         <span className="min-w-[12rem] flex-1">{s.conflict}</span>
         <button type="button" className={btn} disabled={busy} onClick={() => keep("local")}>{s.keepLocal}</button>
         <button type="button" className={btn} disabled={busy} onClick={() => keep("cloud")}>{s.keepCloud}</button>
+      </div>
+    );
+  }
+  if (state === "deleted") {
+    return (
+      <div role="alert" className={bar}>
+        <span className="min-w-[12rem] flex-1">{s.deleted}</span>
+        <button type="button" className={btn} disabled={busy} onClick={() => run(restoreDeleted)}>{s.restoreDeleted}</button>
+        <button type="button" className={btn} disabled={busy} onClick={() => run(() => dropDeleted(downloadBackup).then(signOut))}>{s.dropDeleted}</button>
       </div>
     );
   }

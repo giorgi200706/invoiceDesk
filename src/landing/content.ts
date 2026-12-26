@@ -14,7 +14,7 @@ export type Copy = {
   faqTitle: string;
   faq: { q: string; a: string }[];
   ctaBand: { title: string; button: string };
-  footer: { app: string; words: string; languages: string; rights: string; tagline: string };
+  footer: { app: string; words: string; privacy: string; languages: string; rights: string; tagline: string };
 };
 
 const ka: Copy = {
@@ -62,6 +62,7 @@ const ka: Copy = {
   footer: {
     app: "აპლიკაცია",
     words: "თანხა სიტყვებით",
+    privacy: "კონფიდენციალურობა",
     languages: "ენები",
     rights: "© 2026 Invoice Desk",
     tagline: "უფასო ინვოისის გენერატორი საქართველოსთვის.",
@@ -113,6 +114,7 @@ const en: Copy = {
   footer: {
     app: "App",
     words: "Amount in words",
+    privacy: "Privacy",
     languages: "Languages",
     rights: "© 2026 Invoice Desk",
     tagline: "A free invoice generator for Georgia.",
@@ -164,6 +166,7 @@ const ru: Copy = {
   footer: {
     app: "Приложение",
     words: "Сумма прописью",
+    privacy: "Конфиденциальность",
     languages: "Языки",
     rights: "© 2026 Invoice Desk",
     tagline: "Бесплатный генератор инвойсов для Грузии.",

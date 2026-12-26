@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/i18n/LanguageProvider";
 import { firebaseConfig } from "@/lib/firebaseConfig";
 import { isEmpty } from "@/lib/storedData";
+import { downloadBackup } from "../Backup";
 import { getGuest, useIsDemo } from "../store";
 import { loadAuth, resumeAccount, signOut, useAccount } from "./auth";
-import { useSync } from "./sync";
+import { deleteCloudData, useSync } from "./sync";
 
 type Problem = "blocked" | "failed";
 const CLOSED_BY_USER = ["auth/popup-closed-by-user", "auth/cancelled-popup-request"];
@@ -33,6 +35,7 @@ function Menu() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(resumeAccount, []);
@@ -40,13 +43,15 @@ function Menu() {
   // Firebase loads when the panel opens, not on the Google button: a download between click and popup gets the popup blocked.
   const prepare = () => {
     setProblem(null);
+    setConfirming(false);
     loadAuth().then(() => setReady(true), () => setProblem("failed"));
   };
-  const run = async (what: "signIn" | "signOut") => {
+  const run = async (what: "signIn" | "signOut" | "delete") => {
     setBusy(true);
     setProblem(null);
     try {
-      if (what === "signOut") await signOut();
+      if (what === "delete") await deleteCloudData(downloadBackup);
+      if (what !== "signIn") await signOut();
       else await (await loadAuth()).signIn(lang);
       panel.current?.hidePopover();
       button.current?.focus(); // the pressed button is gone: keep keyboard focus on the page
@@ -90,7 +95,7 @@ function Menu() {
               {account.email}
             </p>
           )}
-          <p className="text-sm text-slate-600 dark:text-slate-300" role="status">{account ? (demo ? t.dataNotice.demo : a.sync[state === "off" ? "loading" : state === "offer" || state === "conflict" ? "decide" : state]) : a.note}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300" role="status">{account ? (demo ? t.dataNotice.demo : a.sync[state === "off" ? "loading" : state === "offer" || state === "conflict" || state === "deleted" ? "decide" : state]) : a.note}</p>
           {account && !demo && state !== "offer" && guestWork() && <p className="text-sm text-slate-600 dark:text-slate-300">{a.guestWork}</p>}
           {account ? (
             <button key="out" type="button" className={action} disabled={busy} onClick={() => run("signOut")}>{a.signOut}</button>
@@ -105,6 +110,18 @@ function Menu() {
               {a.google}
             </button>
           )}
+          {account && !demo && (state === "saved" || state === "tooBig") && (confirming ? (
+            <div role="group" aria-labelledby="delete-ask" className="flex w-full flex-col gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
+              <p id="delete-ask">{a.deleteAsk}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="rounded bg-red-700 px-3 py-1.5 font-medium text-white hover:bg-red-800 disabled:opacity-40" disabled={busy} onClick={() => run("delete")}>{a.deleteYes}</button>
+                <button type="button" className="rounded border border-current px-3 py-1.5 font-medium" autoFocus disabled={busy} onClick={() => setConfirming(false)}>{t.app.backup.cancel}</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="min-h-6 text-sm text-red-700 hover:underline disabled:opacity-40 dark:text-red-400" disabled={busy} onClick={() => setConfirming(true)}>{a.delete}</button>
+          ))}
+          <Link href="/privacy" onClick={() => panel.current?.hidePopover()} className="inline-flex min-h-6 items-center text-sm text-blue-700 hover:underline dark:text-blue-300">{t.privacy.title}</Link>
           {problem && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{a[problem]}</p>}
         </div>
       </div>

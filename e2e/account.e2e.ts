@@ -27,6 +27,19 @@ test("sign-in is optional: Firebase loads only when the account menu opens", asy
   done();
 });
 
+test("the privacy page follows the language and opens from the account menu", async ({ page }) => {
+  for (const [lang, title] of [["ka", "კონფიდენციალურობა"], ["ru", "Конфиденциальность"], ["en", "Privacy"]]) {
+    await page.goto(`/privacy/?lang=${lang}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  }
+  test.skip(!firebaseConfig, "Firebase is not configured");
+  await openApp(page);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(page).toHaveURL(/\/privacy/);
+  await expect(page.locator("#account-menu")).toBeHidden();
+});
+
 test("header buttons fit on the smallest phone (en, ka, ru)", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openApp(page, { data: sampleData() });

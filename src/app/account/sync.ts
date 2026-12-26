@@ -3,13 +3,13 @@
 import { useSyncExternalStore } from "react";
 import { isEmpty, parseStored, restoredCounter } from "@/lib/storedData";
 import { syncStep } from "@/lib/syncStep";
-import { accountId, adoptCopy, type Data, declineGuest, getGuest, inDemo, markSynced, readCopy, removeGuest, subscribe } from "../store";
+import { accountId, adoptCopy, type Data, declineGuest, forgetCopy, getGuest, inDemo, markSynced, readCopy, removeGuest, subscribe } from "../store";
 
 /**
  * Keeps the signed-in account's local copy and its cloud copy the same (ADR-33). Screens only use the store;
  * this watches it and syncs in the background: after a change, on page load, when the tab is shown, when back online.
  */
-export type SyncState = "off" | "loading" | "saved" | "waiting" | "tooBig" | "offer" | "conflict";
+export type SyncState = "off" | "loading" | "saved" | "waiting" | "tooBig" | "offer" | "conflict" | "deleted";
 
 // shortcut: one Firestore document holds at most 1 MiB (~750 invoices); split invoices into their own documents when someone gets there
 const MAX_BYTES = 1_000_000;
@@ -24,6 +24,7 @@ function set(s: SyncState) {
   listeners.forEach((l) => l());
 }
 
+const LOCK = "invoice-desk-sync";
 let running: Promise<void> | null = null;
 let again = false;
 
@@ -34,7 +35,7 @@ export function sync(): Promise<void> {
     try {
       while (again) {
         again = false;
-        await navigator.locks.request("invoice-desk-sync", once); // one tab at a time
+        await navigator.locks.request(LOCK, once); // one tab at a time
       }
     } catch {
       set("waiting"); // offline or refused: the local copy is safe, retried on the next change, focus or connection
@@ -54,14 +55,14 @@ async function once() {
   const local = readCopy(uid);
   const guest = getGuest();
   const step = syncStep({
-    cloudRev: cloud && cloud.rev,
+    cloudRev: cloud && cloud.data !== DELETED ? cloud.rev : null,
     localRev: local.rev,
     dirty: local.dirty,
     same: cloud?.data === local.raw,
     empty: !local.data || isEmpty(local.data),
     guestWork: !local.declined && !!guest && !isEmpty(guest.data),
   });
-  if (step === "offer") return set("offer");
+  if (step === "offer" || step === "deleted") return set(step);
   if (step === "push") {
     const raw = local.raw!;
     if (new TextEncoder().encode(raw).length > MAX_BYTES) return set("tooBig");
@@ -110,6 +111,47 @@ export function keepGuestWorkApart() {
   const uid = accountId();
   if (uid) declineGuest(uid);
   return sync();
+}
+
+/** What a deleted account holds. The version stays, so other devices notice and an old copy can't pass for a current one. */
+const DELETED = "";
+
+/** Deletes the account's work from the cloud and this browser, after saving it with `backup`. Throws = the cloud still has it. */
+export async function deleteCloudData(backup: (d: Data) => Promise<void>) {
+  await sync();
+  const uid = accountId();
+  if (!uid || (state !== "saved" && state !== "tooBig")) throw new Error("not in step with the cloud");
+  const { data, raw, rev } = readCopy(uid);
+  if (data) await backup(data);
+  const { load, save } = await import("./cloud");
+  await navigator.locks.request(LOCK, async () => {
+    const cloud = await load(uid);
+    if (accountId() !== uid || readCopy(uid).raw !== raw || (cloud?.rev ?? 0) !== rev) throw new Error("changed meanwhile");
+    if (cloud && !(await save(uid, rev, DELETED))) throw new Error("changed meanwhile");
+    dropCopy(uid);
+  });
+}
+
+function dropCopy(uid: string) {
+  const { raw, rev } = readCopy(uid);
+  if (raw && adoptCopy(uid, raw, rev, false)) forgetCopy(uid);
+}
+
+/** The data was deleted on another device: put this device's copy back in the account… */
+export function restoreDeleted() {
+  const uid = accountId();
+  const raw = uid && readCopy(uid).raw;
+  if (raw) adoptCopy(uid, raw, 0, true);
+  return sync();
+}
+
+/** …or remove it here too, after saving it with `backup`. */
+export async function dropDeleted(backup: (d: Data) => Promise<void>) {
+  const uid = accountId();
+  const data = uid && readCopy(uid).data;
+  if (!data) return;
+  await backup(data);
+  dropCopy(uid);
 }
 
 let started = false;

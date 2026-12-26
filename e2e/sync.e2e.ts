@@ -189,6 +189,54 @@ test("a tab whose save failed shows the work as saved once another tab saves it"
   await status(page, "nino", SAVED); // its own requests still fail
 });
 
+for (const choice of ["Save it to my account again", "Delete it here too"]) {
+  test(`deleted account data: gone here and in the cloud, other devices ask first (${choice})`, async ({ browser }) => {
+    const cloud = new Cloud();
+    const a = await ninoWithWork(cloud, browser);
+    const b = await ninoWithWork(cloud, browser);
+    await a.page.getByRole("button", { name: "nino", exact: true }).click();
+    await a.page.getByRole("button", { name: "Delete my data from the account…" }).click();
+    await expect(a.page.getByRole("button", { name: "Cancel" })).toBeFocused();
+    expect(cloud.docs.get("nino")!.rev).toBe(1); // asks first
+    await Promise.all([a.page.waitForEvent("download"), a.page.getByRole("button", { name: "Delete my data", exact: true }).click()]);
+    await expect(a.page.getByRole("button", { name: "Sign in", exact: true })).toBeFocused();
+    expect(cloud.docs.get("nino")).toMatchObject({ rev: 2, data: "" });
+    expect((await keys(a.page)).filter((k) => k.includes("nino"))).toEqual([]);
+
+    await b.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(b.page.getByText("deleted on another device")).toBeVisible();
+    await deleteProduct(b.page, "კიტრი"); // work goes on, but nothing is sent back unasked
+    await b.page.waitForTimeout(1500); // longer than the save delay
+    expect(cloud.docs.get("nino")!.rev).toBe(2);
+    if (choice.startsWith("Save")) {
+      await b.page.getByRole("button", { name: choice }).click();
+      await status(b.page, "nino", SAVED);
+      expect(products(cloud.data("nino"))).toEqual(["პომიდორი"]);
+    } else {
+      await Promise.all([b.page.waitForEvent("download"), b.page.getByRole("button", { name: choice }).click()]);
+      await expect(b.page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+      expect(cloud.docs.get("nino")).toMatchObject({ rev: 2, data: "" });
+      expect((await keys(b.page)).filter((k) => k.includes("nino"))).toEqual([]);
+    }
+
+    await signIn(a.page, "nino"); // a deleted account can be used again
+    await status(a.page, "nino", SAVED);
+  });
+}
+
+test("deleting without a connection deletes nothing", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page } = await ninoWithWork(cloud, browser);
+  await page.route(/firestore/, (r) => r.abort());
+  await page.getByRole("button", { name: "nino", exact: true }).click();
+  await page.getByRole("button", { name: "Delete my data from the account…" }).click();
+  await page.getByRole("button", { name: "Delete my data", exact: true }).click();
+  await expect(menu(page).getByRole("alert")).toHaveText(/^That didn't work/);
+  expect(cloud.docs.get("nino")!.rev).toBe(1);
+  await goTo(page, "products");
+  await expect(page.getByRole("button", { name: "Delete: კიტრი" })).toBeVisible();
+});
+
 test("a damaged browser copy never overwrites the account", async ({ browser }) => {
   const cloud = new Cloud();
   const { page } = await ninoWithWork(cloud, browser);
