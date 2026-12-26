@@ -125,7 +125,7 @@ function RailItem({
   );
   const common = { className: cls, "aria-describedby": collapsed ? tipId : undefined, "aria-label": collapsed ? item.label : undefined };
   if (item.href)
-    return <Link href={item.href} {...common}>{inner}</Link>;
+    return <Link href={item.href} aria-current={active ? "page" : undefined} {...common}>{inner}</Link>;
   return (
     <button type="button" onClick={item.onClick} aria-current={active ? "page" : undefined} {...common}>
       {inner}
@@ -150,7 +150,7 @@ export function Toolbar({
   const labels = labelsProp ?? t.toolbar;
   const { tab } = useRoute();
   const demo = useDemoQuery();
-  const inApp = usePathname().startsWith("/app"); // elsewhere (/words, /tests, …) no app screen is the current one
+  const path = usePathname().replace(/\/$/, "");
   const [collapsed, setCollapsed] = useCollapsed();
   const shortcut = usePaletteShortcut();
   const [more, setMore] = useState(false);
@@ -205,7 +205,7 @@ export function Toolbar({
     onClick: () => setCollapsed(!collapsed),
   };
 
-  const isActive = (i: Item) => inApp && !!i.tab && i.tab === tab;
+  const isActive = (i: Item) => (i.tab ? path === "/app" && i.tab === tab : i.href?.split("?")[0] === path);
   const w = collapsed ? "w-16" : "w-52";
 
   const tabCls = (on: boolean) =>
@@ -278,13 +278,13 @@ export function Toolbar({
             {more && (
               <ul className="absolute bottom-full right-1 mb-2 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 {bottom.map((i) => {
-                  const c = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
+                  const c = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 aria-[current]:bg-blue-50 aria-[current]:text-blue-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:aria-[current]:bg-blue-500/15 dark:aria-[current]:text-blue-200";
                   return (
                     <li key={i.id}>
                       {i.href ? (
-                        <Link href={i.href} className={c} onClick={() => setMore(false)}>{i.icon}{i.label}</Link>
+                        <Link href={i.href} aria-current={isActive(i) ? "page" : undefined} className={c} onClick={() => setMore(false)}>{i.icon}{i.label}</Link>
                       ) : (
-                        <button type="button" className={c} onClick={() => { setMore(false); i.onClick?.(); }}>{i.icon}{i.label}</button>
+                        <button type="button" aria-current={isActive(i) ? "page" : undefined} className={c} onClick={() => { setMore(false); i.onClick?.(); }}>{i.icon}{i.label}</button>
                       )}
                     </li>
                   );

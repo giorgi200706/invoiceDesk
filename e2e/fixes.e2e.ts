@@ -196,15 +196,19 @@ test("dashboard: the only month isn't also the weakest; count charts have no rep
   expect(axis).toEqual(["0", "1"]);
 });
 
-test("outside the app no app screen is marked as the current page", async ({ page }) => {
+test("outside the app the open page is marked as current, not an app screen", async ({ page }) => {
   await openApp(page, { data: small(), hash: "new" });
   const current = page.locator('nav [aria-current="page"]');
   await expect(current).not.toHaveCount(0);
-  for (const path of ["/words", "/tests"]) {
-    await page.goto(`${path}?lang=en`);
-    await expect(page.getByRole("navigation").getByRole("button", { name: "New invoice" }).first()).toBeVisible();
-    await expect(current).toHaveCount(0);
+  for (const [path, name] of [["/words", "Amount in words"], ["/tests", "Tests"]]) {
+    await page.goto(`${path}?lang=en&demo=1`);
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText(name);
   }
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto("/words?lang=ru"); // Russian labels = the page's script runs
+  await page.getByRole("button", { name: "Ещё" }).click();
+  await expect(page.locator('nav [aria-current="page"]:visible')).toHaveText("Сумма прописью");
 });
 
 test("discount and VAT options: arrow keys move the choice, one Tab stop, shortcuts still work", async ({ page }) => {

@@ -85,6 +85,28 @@ test("a blocked Google window is explained and can be tried again", async ({ pag
   await expect(google).toBeEnabled();
 });
 
+test("sign-in stays usable after Firebase failed to load: a retry works and the buttons don't lock", async ({ page }) => {
+  test.skip(!firebaseConfig, "Firebase is not configured");
+  await openApp(page, {});
+  await page.route(/firebase/i, (r) => r.abort());
+  await page.goto("/signin/?lang=en");
+  const main = page.locator("main");
+  const google = page.getByRole("button", { name: "Sign in with Google" });
+  await expect(main.getByRole("alert")).toBeVisible();
+  // switching to sign-up and back clears the message, not the buttons
+  await main.getByRole("button", { name: "Sign up" }).click();
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await expect(google).toBeEnabled();
+  await main.getByRole("button", { name: "Sign in", exact: true }).click();
+  // back online: the retry succeeds
+  await page.unroute(/firebase/i);
+  await page.route(/accounts:sendOobCode/, (r) => r.fulfill({ json: { email: "a@example.com" } }));
+  await page.getByLabel("E-mail").fill("a@example.com");
+  await main.getByRole("button", { name: /forgot/i }).click();
+  await expect(main.getByRole("status")).toContainText("a@example.com");
+  await expect(google).toBeEnabled();
+});
+
 test("the privacy and sign-in pages follow the language", async ({ page }) => {
   for (const [lang, privacy, signIn] of [["ka", "კონფიდენციალურობა", "შესვლა ან რეგისტრაცია"], ["ru", "Конфиденциальность", "Вход или регистрация"], ["en", "Privacy", "Sign in or sign up"]]) {
     await page.goto(`/signin/?lang=${lang}`);

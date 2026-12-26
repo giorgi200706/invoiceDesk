@@ -35,7 +35,8 @@ export function SignIn() {
   }, [id, router]);
   // Firebase loads with the page, not on the Google button: a download between click and popup gets the popup blocked.
   useEffect(() => {
-    loadAuth().then(() => setReady(true), () => setProblem("failed"));
+    // Ready also when it didn't load (offline): the click tries again.
+    loadAuth().catch(() => setProblem("failed")).finally(() => setReady(true));
   }, []);
 
   const run = async (action: (auth: Awaited<ReturnType<typeof loadAuth>>) => Promise<unknown>) => {
@@ -83,7 +84,7 @@ export function SignIn() {
     if (email && (await run((auth) => auth.resetPassword(email, lang)))) setSentTo(email);
   };
 
-  const waiting = busy || (!ready && !problem); // stays usable when Firebase didn't load (offline): the click tries again
+  const waiting = busy || !ready;
   return (
     <main id="main" className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-12">
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 p-6 dark:border-slate-700">
