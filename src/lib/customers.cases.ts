@@ -31,5 +31,6 @@ export const othersResult = (buyer: string) => codesOfOthers(SAVED.map(p), p(buy
 export const UNIQUE_CASES: ReadonlyArray<readonly [string, string]> = [
   ["1 Anna 111, 2 Karva 222", "1 Anna 111, 2 Karva 222"],
   ["2 Karva 222, 2 Other 333", "2 Karva 222, 2:333 Other 333"],
+  ["2 Karva 222, 2:333 Anna 111, 2 Other 333", "2 Karva 222, 2:333 Anna 111, 2:333:333 Other 333"], // the new id is taken too
 ];
 export const uniqueResult = (list: string) => text(uniqueIds(list.split(", ").map(p)));

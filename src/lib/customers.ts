@@ -4,7 +4,8 @@ import type { Party } from "../app/store";
 export function uniqueIds(customers: Party[]): Party[] {
   const seen = new Set<string>();
   return customers.map((c) => {
-    const id = seen.has(c.id) ? `${c.id}:${c.code}` : c.id;
+    let id = c.id;
+    while (seen.has(id)) id += `:${c.code}`;
     seen.add(id);
     return id === c.id ? c : { ...c, id };
   });
