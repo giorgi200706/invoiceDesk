@@ -50,9 +50,8 @@ function Menu() {
     setBusy(true);
     setProblem(null);
     try {
-      if (what === "delete") await deleteCloudData(downloadBackup);
-      if (what !== "signIn") await signOut();
-      else await (await loadAuth()).signIn(lang);
+      if (what === "signIn") await (await loadAuth()).signIn(lang);
+      else if (what === "signOut" || (await deleteCloudData(downloadBackup))) await signOut();
       panel.current?.hidePopover();
       button.current?.focus(); // the pressed button is gone: keep keyboard focus on the page
     } catch (e) {

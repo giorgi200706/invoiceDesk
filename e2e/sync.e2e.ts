@@ -254,6 +254,44 @@ test("work too big for the account: deleting removes it from the browser too", a
   expect((await keys(page)).filter((k) => k.includes("nino"))).toEqual([]);
 });
 
+test("an edit made in another tab while deleting is kept, and the user is asked", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page, context } = await ninoWithWork(cloud, browser);
+  const other = await context.newPage();
+  other.on("dialog", (d) => d.accept());
+  await other.goto("/app/?lang=en#products");
+  await status(other, "nino", SAVED);
+  await page.route(/:commit/, async (r) => {
+    await deleteProduct(other, "კიტრი"); // after the Excel copy, before the cloud answers
+    await r.fallback();
+  });
+  await page.getByRole("button", { name: "nino", exact: true }).click();
+  await page.getByRole("button", { name: "Delete my data from the account…" }).click();
+  await page.getByRole("button", { name: "Delete my data", exact: true }).click();
+  await expect(page.getByText("deleted on another device")).toBeVisible();
+  await expect(menu(page)).toBeHidden();
+  expect(cloud.docs.get("nino")).toMatchObject({ rev: 2, data: "" });
+  const kept = await page.evaluate((k) => localStorage.getItem(k), `${KEY}:account:nino`);
+  expect(products(JSON.parse(kept!))).toEqual(["პომიდორი"]);
+});
+
+test("an edit made while the last copy is being saved to Excel is not dropped", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page } = await ninoWithWork(cloud, browser);
+  cloud.docs.set("nino", { rev: 2, data: "", time: "2026-01-01T00:00:01.000Z" });
+  await page.evaluate((k) => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    const make = URL.createObjectURL;
+    URL.createObjectURL = (b) => {
+      localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), products: [] })); // as another tab would
+      return make(b);
+    };
+  }, `${KEY}:account:nino`);
+  await page.getByRole("button", { name: "Delete it here too" }).click();
+  await expect(page.getByText(/^That didn't work/)).toBeVisible();
+  expect(await keys(page)).toContain(`${KEY}:account:nino`);
+});
+
 test("a failed sync action says so and drops nothing", async ({ browser }) => {
   const cloud = new Cloud();
   const { page } = await ninoWithWork(cloud, browser);

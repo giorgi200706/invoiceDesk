@@ -117,8 +117,11 @@ export function keepGuestWorkApart() {
 /** What a deleted account holds. The version stays, so other devices notice and an old copy can't pass for a current one. */
 const DELETED = "";
 
-/** Deletes the account's work from the cloud and this browser, after saving it with `backup`. Throws = the cloud still has it. */
-export async function deleteCloudData(backup: (d: Data) => Promise<void>) {
+/**
+ * Deletes the account's work from the cloud and this browser, after saving it with `backup`. Throws = the cloud still has it.
+ * False = gone from the cloud, but another tab changed this browser's copy meanwhile: it stays and the user is asked ("deleted").
+ */
+export async function deleteCloudData(backup: (d: Data) => Promise<void>): Promise<boolean> {
   await sync();
   const uid = accountId();
   if (!uid || (state !== "saved" && state !== "tooBig")) throw new Error("not in step with the cloud");
@@ -129,8 +132,11 @@ export async function deleteCloudData(backup: (d: Data) => Promise<void>) {
     const cloud = await load(uid);
     if (accountId() !== uid || readCopy(uid).raw !== raw || (cloud?.rev ?? 0) !== rev) throw new Error("changed meanwhile");
     if (cloud && !(await save(uid, rev, DELETED))) throw new Error("changed meanwhile");
-    removeCopy(uid);
+    if (readCopy(uid).raw === raw) removeCopy(uid);
   });
+  if (!readCopy(uid).raw) return true;
+  await sync();
+  return false;
 }
 
 /** The data was deleted on another device: put this device's copy back in the account… */
@@ -144,9 +150,10 @@ export async function restoreDeleted() {
 /** …or remove it here too, after saving it with `backup`. */
 export async function dropDeleted(backup: (d: Data) => Promise<void>) {
   const uid = accountId();
-  const data = uid && readCopy(uid).data;
-  if (!data) return;
-  await backup(data);
+  if (!uid) return;
+  const { data, raw } = readCopy(uid);
+  if (data) await backup(data);
+  if (readCopy(uid).raw !== raw) throw new Error("changed meanwhile"); // not in the backup: try again
   removeCopy(uid);
 }
 
