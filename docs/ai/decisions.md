@@ -183,3 +183,10 @@ Tests: `e2e/fixes.e2e.ts`. What the code doesn't explain:
 - "Weakest" week or month is shown only when something is below the best one; with one active month there is nothing to compare.
 - One 404 page for the whole site (`global-not-found.tsx`) needs Next's experimental `globalNotFound` flag, because each language has its own root layout. Check it when Next is upgraded. GitHub Pages serves it as `404.html`.
 - Discount and VAT options are real radio inputs, so arrow keys and the single Tab stop come from the browser. The one-letter shortcuts work while a radio has focus.
+
+## ADR-40: Serious bugs from the second test (2026-12-27)
+User: fix only the serious ones; the small ones are in the backlog. Tests: `e2e/mixups.e2e.ts`, `e2e/sync.e2e.ts`.
+- Everything typed belongs to one account (the new-invoice form too), and every screen starts anew when the account changes, also from another tab. Typed work moves along with "Move to my account" and is dropped when the account's data is deleted.
+- "Move to my account" removes the signed-out copy at once, not when the cloud has it: the account's copy in this browser is kept until then anyway, and a leftover was offered to the next person.
+- An invoice's buyer changes the saved customer only in the fields typed on that invoice. Its other fields may be an older copy.
+- An open edit of a customer or draft is dropped when that record is saved or deleted in another tab, as kept edits already were (ADR-37): the newer saved version wins.

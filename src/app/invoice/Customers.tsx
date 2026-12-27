@@ -12,8 +12,11 @@ import { Field, FixSummary, PartyFields, cleanParty, partyOk, partyTyped, useFoc
 
 export function Customers({ data }: { data: Data }) {
   const { t } = useT();
-  const [edit, setEditState] = useState<Party | null>(() => loadKept("customer"));
-  const setEdit = (p: Party | null) => { setEditState(p); keep("customer", p); };
+  // An edit belongs to the customer as saved when it started: changed or deleted since (another tab), it no longer applies.
+  const savedAs = (id: string) => JSON.stringify(data.customers.find((x) => x.id === id) ?? null);
+  const [kept, setKept] = useState<{ p: Party; base: string } | null>(() => loadKept("customer"));
+  const edit = kept && kept.base === savedAs(kept.p.id) ? kept.p : null;
+  const setEdit = (p: Party | null) => { const k = p && { p, base: savedAs(p.id) }; setKept(k); keep("customer", k); };
   const [tried, setTried] = useState(false);
   const [q, setQ] = useState("");
   const [saved, setSaved] = useState("");
