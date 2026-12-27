@@ -10,7 +10,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 
-**[Live site](https://giorgi200706.github.io/invoiceDesk/)** · **[Try the demo](https://giorgi200706.github.io/invoiceDesk/app/?lang=en&demo=1#dashboard)** (a sample business with a year of invoices; your own data is not touched)
+**[Live site](https://invoicedesk-4a226.web.app/)** · **[Try the demo](https://invoicedesk-4a226.web.app/app/?lang=en&demo=1#dashboard)** (a sample business with a year of invoices; your own data is not touched)
 
 ![Invoice Desk demo: dashboard, ⌘K palette, Latin-to-Georgian typing, calculator number pad, discount, issue, the A4 sheet with the amount in Georgian words, mark as paid, invoice filters, dark mode and Georgian UI](docs/screenshots/demo.gif)
 
@@ -33,7 +33,7 @@
 
 ## Quality
 - **Every push runs lint, type checks, ~600 unit tests and 50+ Playwright browser tests; a red check stops the deploy.**
-  - Unit tests cover every pure function. The same cases also run live in the browser on [`/tests`](https://giorgi200706.github.io/invoiceDesk/tests/).
+  - Unit tests cover every pure function. The same cases also run live in the browser on [`/tests`](https://invoicedesk-4a226.web.app/tests/).
   - Browser tests cover the main flow (create → issue → paid → correct), backup round trips (including an Excel file edited by a third-party program), keyboard focus, page titles in 3 languages, and no sideways scrolling at 4 screen widths.
 - **QA pass before release:** five parallel review passes (money correctness, security, accessibility and translations, performance/SEO/print, code review) tested the production build. Every finding was reproduced before it was fixed, and the bugs got regression tests. Highlights:
   - Restoring an old backup could repeat invoice numbers.
@@ -47,7 +47,7 @@
 - **Local first, cloud optional.** Data lives in `localStorage`, so the app works offline and without an account. Signing in (Firebase) syncs a copy; if two devices changed it, the user picks and the other version is downloaded first. There's no server of my own: database rules let each account reach only its own data. A failed save is never silent, and unreadable data is kept aside, never overwritten.
 - **No PDF library.** The A4 sheet is HTML/CSS printed by the browser, which gives a vector PDF with correct Georgian text for free.
 - **Files from outside are untrusted.** The hand-written .xlsx reader caps sizes and rows and scans linearly (no zip bombs, no regex freezes). CSV export guards against formula injection.
-- **Static and private.** It's a static export on GitHub Pages with a Content-Security-Policy, self-hosted fonts and no analytics. Your data leaves the browser only if you sign in.
+- **Static and private.** It's a static export on Firebase Hosting with a Content-Security-Policy, self-hosted fonts and no analytics. Your data leaves the browser only if you sign in.
 - **Every decision is written down:** 30+ decision records in [`docs/ai/decisions.md`](docs/ai/decisions.md), with the reasons and the trade-offs.
 
 ## Project structure
@@ -78,7 +78,7 @@ I built this product with Claude Code as a pair programmer and dev manager. I se
 - This is not the official rs.ge VAT tax invoice; it's an invoice/bill for clients.
 
 ## Tech stack
-Next.js 16 (App Router, static export) · React 19 · TypeScript · Tailwind CSS 4 · Vitest · Playwright · GitHub Actions → GitHub Pages
+Next.js 16 (App Router, static export) · React 19 · TypeScript · Tailwind CSS 4 · Vitest · Playwright · Firebase Hosting · GitHub Actions (tests, GitHub Pages copy)
 
 ## Run locally
 ```bash

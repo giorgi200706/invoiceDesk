@@ -65,7 +65,7 @@ Stable, recognisable invoice: 1 page = 10 drawn slots; 11–40 lines → 2 pages
 Typed dictionaries (`dict.ka.ts` source, en/ru typed `typeof ka`, so a missing key fails the build), plurals `"a|b|c"`, choice saved in localStorage. Kept Georgian on purpose: printed invoice, amount in words, `/tests`, user data.
 
 ## ADR-16: SEO structure on the GitHub Pages address (2026-12-11)
-Site https://giorgi200706.github.io/invoiceDesk/ (custom domain later; SITE_URL in one place). Static landing page per language linked with hreflang (paths: ADR-20), app at `/app/`, Georgian "amount in words" at `/words/`. Title, description, canonical, Open Graph, sitemap, manifest, JSON-LD on every page; `/tests` noindex; meta robots instead of robots.txt (project Pages site). Intro animation only in the app. Goal: PageSpeed near 100.
+Site https://giorgi200706.github.io/invoiceDesk/ (address replaced by ADR-41; SITE_URL in one place). Static landing page per language linked with hreflang (paths: ADR-20), app at `/app/`, Georgian "amount in words" at `/words/`. Title, description, canonical, Open Graph, sitemap, manifest, JSON-LD on every page; `/tests` noindex; meta robots instead of robots.txt (project Pages site). Intro animation only in the app. Goal: PageSpeed near 100.
 
 ## ADR-17: Brand renamed to Invoice Desk (2026-12-11)
 Was "Kvitari". Latin spelling in all languages. Storage keys keep `kvitari-*` names so saved settings survive.
@@ -132,7 +132,7 @@ User wants the project "ideal and done" before writing a public post. Five paral
 - Files from outside are untrusted: the .xlsx reader caps sizes and rows and scans linearly; any failure ends in the "damaged file" message.
 - Meta CSP (production) and least-privilege CI (only the deploy job gets the Pages token; PRs are checked, not deployed).
 - Accessibility target: 0 axe violations (WCAG 2.1 AA) outside the printed sheet, keyboard focus never lost to the page.
-Open, user's call: a custom domain (today the app shares the github.io origin, so other sites of the same account could read its localStorage). (The other open point, weeks across two months in the revenue tree: ADR-36.)
+Closed by ADR-41 (own origin on Firebase, no custom domain): the app shared the github.io origin, so other sites of the same account could read its localStorage. (The other open point, weeks across two months in the revenue tree: ADR-36.)
 
 ## ADR-33: Optional accounts with Firebase, hosting stays on GitHub Pages (2026-12-26)
 User wants Google sign-in and data linked to the account, free, for the portfolio. Firebase (Auth + Firestore) needs no card and doesn't pause; Supabase's free projects pause after a week without activity, so a recruiter could find it broken. GitHub Pages stays: already live, links and SEO keep working. Sign-in is optional, the app and demo work without it. Popup sign-in, because redirect needs the app on Firebase's own domain. Firebase loads when the account menu opens (not on the Google button: a download between click and popup gets the popup blocked) or for someone already signed in.
@@ -192,9 +192,9 @@ User: fix only the serious ones; the small ones are in the backlog. Tests: `e2e/
 - An invoice's buyer changes the saved customer only in the fields typed on that invoice. Its other fields may be an older copy.
 - An open edit of a customer or draft is dropped when that record is saved or deleted in another tab, as kept edits already were (ADR-37): the newer saved version wins.
 
-## ADR-41: Firebase Hosting as a second address (2026-12-27)
-User asked for it. Address: https://invoicedesk-4a226.web.app (its own origin, so no other site of the GitHub account shares its localStorage). GitHub Pages stays on: saved work lives in localStorage per address, so signed-out users would not find their invoices on a new one, and shared links point there.
-- `SITE_URL` (canonical links, sitemap) stays GitHub Pages until the user picks the main address, so Google doesn't see two copies.
+## ADR-41: Firebase Hosting is the main address (2026-12-27)
+User asked for Firebase Hosting, then to make it the main address; no custom domain. Address: https://invoicedesk-4a226.web.app (its own origin, so no other site of the GitHub account shares its localStorage). GitHub Pages stays on: saved work lives in localStorage per address, so signed-out users would not find their invoices on a new one, and shared links point there.
+- `SITE_URL` (canonical links, sitemap, share previews) is the Firebase address in both builds, so Google keeps one copy. No redirect from GitHub Pages: signed-out users still need to reach their work there.
 - Pages are served `no-cache`: Firebase's default hour would leave old pages asking for script files the next deploy removed.
 - The pre-deploy command must not contain `=`: the Firebase CLI then skips it without an error and uploads whatever is in `out/` (the first deploy went out without styles this way). Hence the `build:firebase` script.
 - Not done: automatic deploy from CI (needs a Google service-account key as a GitHub secret).

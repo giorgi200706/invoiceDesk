@@ -4,14 +4,13 @@
 - Sign-in page with Google and e-mail/password, profile page (ADR-34, 35): on `main` since 2026-12-27. For the user: check the new Georgian and Russian texts; try a real e-mail sign-up and password reset (Email/Password must be on in the Firebase console).
 - Accounts (ADR-33) are live since 2026-12-26. Google sign-in on a computer: tested by the user. **Still to test on the live address** (needs the user's Google account): sign-in in iPhone Safari (pop-ups), "Delete my data" with a spare account.
 - For the user: check the Georgian and Russian privacy text; contact is public GitHub issues (a private address would be better). Sign-in records are removed by hand in the Firebase console on request.
-- Firebase Hosting is live since 2026-12-27 at https://invoicedesk-4a226.web.app (ADR-41), deployed by hand. For the user: try a real sign-in there; decide which address is the main one.
+- Firebase Hosting is live since 2026-12-27 at https://invoicedesk-4a226.web.app (ADR-41), deployed by hand. Tested there by the user; the main address since the same day. For the user: add it in Google Search Console and submit `/sitemap.xml`.
 
 ## Next
-- Portfolio plan (in order; LinkedIn post is live since 2026-12-21, feedback comes in its comments): case-study page "How I built this with AI" → custom domain → real users.
+- Portfolio plan (in order; LinkedIn post is live since 2026-12-21, feedback comes in its comments): case-study page "How I built this with AI" → real users.
 - User feedback on the invoice prototype.
 
 ## Backlog
-- Decisions for the user (ADR-32): custom domain (own origin for localStorage).
 - From QA, small: Delete draft / Correct still use the browser's confirm(); IDN e-mail domains not accepted.
 - Small bugs from the second test (2026-12-27, ADR-40), left by the user's choice: focus lost after a refused sign-in or password change (clicked button); "Copy as new" doesn't ask when only quantity or discount was typed, and "+ New customer" / picking one clears a typed buyer unasked; Tab from an empty product field loses focus for one step; line price cut at 320 px; a disabled account or switched-off sign-up reads as a connection problem; list search misses "Bulki" with a capital B; `/tests` shows red until the Excel tests finish. For the user: e-mail enumeration protection must be on in the Firebase console, or "Forgot password?" reveals unknown addresses.
 - Business analytics (user's ideas): returning vs one-time clients, client/product "drivers" (share of revenue, Pareto), products bought together, seasonality, clients who stopped buying. Demo data already has these patterns.

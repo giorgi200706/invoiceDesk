@@ -2,7 +2,7 @@
   "name": "invoice-desk",
   "version": "0.1.0",
   "description": "Free invoice generator for Georgia: invoices in a minute, print or PDF, amounts in Georgian words. Next.js static PWA.",
-  "homepage": "https://giorgi200706.github.io/invoiceDesk/",
+  "homepage": "https://invoicedesk-4a226.web.app/",
   "repository": {
     "type": "git",
     "url": "https://github.com/giorgi200706/invoiceDesk.git"
