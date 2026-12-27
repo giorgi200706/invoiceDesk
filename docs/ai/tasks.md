@@ -1,7 +1,7 @@
 # Tasks
 
 ## Now
-- Sign-in page with Google and e-mail/password, profile page (ADR-34, 35): on branch `profile`, not published. For the user: check the new Georgian and Russian texts; try a real e-mail sign-up and password reset (Email/Password must be on in the Firebase console).
+- Sign-in page with Google and e-mail/password, profile page (ADR-34, 35): on `main` since 2026-12-27. For the user: check the new Georgian and Russian texts; try a real e-mail sign-up and password reset (Email/Password must be on in the Firebase console).
 - Accounts (ADR-33) are live since 2026-12-26. Google sign-in on a computer: tested by the user. **Still to test on the live address** (needs the user's Google account): sign-in in iPhone Safari (pop-ups), "Delete my data" with a spare account.
 - For the user: check the Georgian and Russian privacy text; contact is public GitHub issues (a private address would be better). Sign-in records are removed by hand in the Firebase console on request.
 - Hosting: nothing to find or move (checked 2026-12-26). GitHub Pages serves the site, Firebase is the backend, both free; there is no server of our own (ADR-33).

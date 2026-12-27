@@ -11,16 +11,24 @@ const key = (name: string) => `${KEPT}${owner()}:${name}`;
 /** The new-invoice form: per account too, so the next person at this computer never sees it. */
 export const formKey = () => FORM + (owner() && `:${owner()}`);
 
-/** What was typed signed out goes along when that work is moved to the account. */
+/**
+ * What was typed signed out goes along when that work is moved to the account. Only a customer can be half typed in the
+ * account by then (it is still empty; a new invoice needs My details first): that one stays, the signed-out one too.
+ */
 export function moveGuestKept(uid: string) {
   try {
     for (const k of Object.keys(sessionStorage)) {
       const to = k === FORM ? `${FORM}:${uid}` : k.startsWith(`${KEPT}:`) ? k.replace(KEPT, KEPT + uid) : null;
-      if (!to) continue;
-      sessionStorage.setItem(to, sessionStorage.getItem(k)!);
-      sessionStorage.removeItem(k);
+      if (!to || (k === `${KEPT}:customer` && sessionStorage.getItem(to) !== null)) continue;
+      const v = sessionStorage.getItem(k)!;
+      sessionStorage.removeItem(k); // first, so a nearly full storage has room for it
+      try {
+        sessionStorage.setItem(to, v);
+      } catch {
+        sessionStorage.setItem(k, v);
+      }
     }
-  } catch {} // blocked or full: it stays with the signed-out work
+  } catch {} // blocked: nothing was kept
 }
 
 /** The account's data was deleted: what was typed goes too. */

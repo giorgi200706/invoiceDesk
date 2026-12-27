@@ -44,6 +44,7 @@ Georgian typing without an OS keyboard (phonetic layout, 1:1; until the user pic
 
 ## ADR-9b: Navigation: left icon rail + phone bottom bar + ⌘K palette (2026-12-11)
 User picked Claude's recommendation. New invoice is always the most prominent item. Single-key shortcuts (N, D, I, C, P). Route in the URL hash so back/forward works.
+Phones (user, 2026-12-27): "+" is exactly in the middle, so Products moved into More; a third tab on the right would cut Georgian names at 320 px.
 
 ## ADR-10b: Customers and products remember when they were added (2026-12-11)
 For "new clients/products over time": `store.update` stamps `createdAt` (customers by code, products by name). Older items fall back to their first invoice.
@@ -186,7 +187,7 @@ Tests: `e2e/fixes.e2e.ts`. What the code doesn't explain:
 
 ## ADR-40: Serious bugs from the second test (2026-12-27)
 User: fix only the serious ones; the small ones are in the backlog. Tests: `e2e/mixups.e2e.ts`, `e2e/sync.e2e.ts`.
-- Everything typed belongs to one account (the new-invoice form too), and every screen starts anew when the account changes, also from another tab. Typed work moves along with "Move to my account" and is dropped when the account's data is deleted.
+- Everything typed belongs to one account (the new-invoice form too), and every screen starts anew when the account changes, also from another tab. Typed work moves along with "Move to my account" (but never replaces a customer half typed in the account) and is dropped when the account's data is deleted, without a copy in the Excel backup: deleting means everything.
 - "Move to my account" removes the signed-out copy at once, not when the cloud has it: the account's copy in this browser is kept until then anyway, and a leftover was offered to the next person.
 - An invoice's buyer changes the saved customer only in the fields typed on that invoice. Its other fields may be an older copy.
 - An open edit of a customer or draft is dropped when that record is saved or deleted in another tab, as kept edits already were (ADR-37): the newer saved version wins.

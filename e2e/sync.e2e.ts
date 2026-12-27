@@ -604,3 +604,38 @@ test("moved work leaves nothing for the next person even if the connection drops
   await status(page, "nino", SAVED);
   expect(cloud.data("nino")).toEqual(sampleData());
 });
+
+test("moving signed-out work never replaces a customer half typed in the account", async ({ browser }) => {
+  const { page } = await new Cloud().device(browser);
+  await openApp(page, { data: sampleData(), hash: "customers" });
+  const address = page.getByRole("textbox", { name: "Address" });
+  const add = page.getByRole("button", { name: "+ New customer" });
+  await add.click();
+  await address.fill("typed signed out");
+  await signIn(page, "nino");
+  await add.click();
+  await address.fill("typed by nino");
+  const move = page.getByRole("button", { name: "Move to my account" });
+  await move.click();
+  await expect(move).toHaveCount(0);
+  await page.reload();
+  await expect(address).toHaveValue("typed by nino");
+  await signOut(page, "nino");
+  await expect(address).toHaveValue("typed signed out"); // not lost either
+});
+
+test("typed work moves to the account also when the tab's storage is almost full", async ({ browser }) => {
+  const { page } = await new Cloud().device(browser);
+  await openApp(page, { data: sampleData(), hash: "new" });
+  await note(page).fill("half typed ".repeat(30));
+  await signIn(page, "nino");
+  const move = page.getByRole("button", { name: "Move to my account" });
+  await expect(move).toBeVisible();
+  await page.evaluate(() => { // room for the account's name in the key, not for a second copy of the form
+    let fill = "";
+    for (let n = 1 << 22; n >= 1; n >>= 1) try { sessionStorage.setItem("fill", fill + "x".repeat(n)); fill += "x".repeat(n); } catch {}
+    sessionStorage.setItem("fill", fill.slice(100));
+  });
+  await move.click();
+  await expect(note(page)).toHaveValue("half typed ".repeat(30));
+});
