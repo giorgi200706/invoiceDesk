@@ -191,3 +191,10 @@ User: fix only the serious ones; the small ones are in the backlog. Tests: `e2e/
 - "Move to my account" removes the signed-out copy at once, not when the cloud has it: the account's copy in this browser is kept until then anyway, and a leftover was offered to the next person.
 - An invoice's buyer changes the saved customer only in the fields typed on that invoice. Its other fields may be an older copy.
 - An open edit of a customer or draft is dropped when that record is saved or deleted in another tab, as kept edits already were (ADR-37): the newer saved version wins.
+
+## ADR-41: Firebase Hosting as a second address (2026-12-27)
+User asked for it. Address: https://invoicedesk-4a226.web.app (its own origin, so no other site of the GitHub account shares its localStorage). GitHub Pages stays on: saved work lives in localStorage per address, so signed-out users would not find their invoices on a new one, and shared links point there.
+- `SITE_URL` (canonical links, sitemap) stays GitHub Pages until the user picks the main address, so Google doesn't see two copies.
+- Pages are served `no-cache`: Firebase's default hour would leave old pages asking for script files the next deploy removed.
+- The pre-deploy command must not contain `=`: the Firebase CLI then skips it without an error and uploads whatever is in `out/` (the first deploy went out without styles this way). Hence the `build:firebase` script.
+- Not done: automatic deploy from CI (needs a Google service-account key as a GitHub secret).
