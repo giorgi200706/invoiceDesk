@@ -1,5 +1,5 @@
-/** Single place for the public address. A custom domain later = change SITE_URL (and drop the base path). */
-export const SITE_URL = "https://giorgi200706.github.io/invoiceDesk";
+/** The main public address (Firebase Hosting), also in the GitHub Pages copy, so search engines pick this one. */
+export const SITE_URL = "https://invoicedesk-4a226.web.app";
 export const SITE_NAME = "Invoice Desk";
 /** "/invoiceDesk" on GitHub Pages, "" locally (next.config.ts). */
 export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";

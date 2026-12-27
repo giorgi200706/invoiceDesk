@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { abs } from "@/lib/site";
 import { FileCheck } from "./FileCheck";
 import { TestResults, TestsHeader } from "./TestResults";
 
 export const metadata: Metadata = {
   title: "Tests · Invoice Desk",
   robots: { index: false, follow: false },
-  alternates: { canonical: "https://giorgi200706.github.io/invoiceDesk/tests/" },
+  alternates: { canonical: abs("/tests/") },
 };
 
 export default function TestsPage() {

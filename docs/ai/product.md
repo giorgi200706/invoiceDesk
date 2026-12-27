@@ -40,4 +40,4 @@ Without an account, data lives only in the browser, so: save your work to one Ex
 - Navigation: left icon rail with tooltips (desktop), bottom bar (phones), ⌘K command palette.
 - Dashboard ("desk"): earnings by week/month/quarter/year, best and worst weeks, charts, client and product counts, new clients/products over time, activity timeline.
 - Invoice sheet: A4, 10 fixed line slots on one page, up to 40 lines on 2 pages, stamp + signature on seller side, Invoice Desk branding. Color for sending, black & white for printing.
-- Public site: https://giorgi200706.github.io/invoiceDesk/ (GitHub Pages). Must be findable on Google (invoice generator / amount in words) in en, ka and ru. Planned: Google Search Console, later a Google Play app.
+- Public site: https://invoicedesk-4a226.web.app/ (Firebase Hosting; a copy stays on GitHub Pages). Must be findable on Google (invoice generator / amount in words) in en, ka and ru. Planned: Google Search Console, later a Google Play app.
