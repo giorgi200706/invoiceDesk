@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { isEmpty, parseStored, restoredCounter } from "@/lib/storedData";
 import { syncStep } from "@/lib/syncStep";
+import { dropKept, moveGuestKept } from "../invoice/kept";
 import { accountId, adoptCopy, type Data, declineGuest, getGuest, inDemo, markSynced, readCopy, removeCopy, removeGuest, subscribe } from "../store";
 
 /**
@@ -98,14 +99,15 @@ export async function resolveConflict(keep: "local" | "cloud"): Promise<void> {
   return sync();
 }
 
-/** Moves the work made without signing in to the account; the signed-out copy goes only once the cloud has it. */
+/** Moves the work made without signing in to the account's copy in this browser, which stays here until the cloud has it. The signed-out copy goes at once: left behind (lost connection, reload), the next person would be offered it. */
 export async function moveGuestWork() {
   const uid = accountId();
   const guest = getGuest();
   if (!uid || !guest) return;
   if (!adoptCopy(uid, guest.raw, 0, true)) throw new Error("browser storage full");
-  await sync();
-  if (accountId() === uid && readCopy(uid).rev > 0) removeGuest(guest.raw);
+  moveGuestKept(uid);
+  removeGuest(guest.raw);
+  return sync();
 }
 
 export function keepGuestWorkApart() {
@@ -134,7 +136,10 @@ export async function deleteCloudData(backup: (d: Data) => Promise<void>): Promi
     if (cloud && !(await save(uid, rev, DELETED))) throw new Error("changed meanwhile");
     removeCopy(uid, raw); // only what the backup holds
   });
-  if (!readCopy(uid).raw) return true;
+  if (!readCopy(uid).raw) {
+    dropKept(uid);
+    return true;
+  }
   await sync();
   return false;
 }
@@ -155,6 +160,7 @@ export async function dropDeleted(backup: (d: Data) => Promise<void>) {
   if (!data) throw new Error("no readable copy"); // can't be backed up, so it stays
   await backup(data);
   if (!removeCopy(uid, raw)) throw new Error("changed meanwhile"); // not in the backup: try again
+  dropKept(uid);
 }
 
 let started = false;

@@ -198,6 +198,7 @@ export function Toolbar({
     { id: "about", label: labels.about, icon: I.about, href: LANDING_PATH[lang] },
     { id: "cmd", label: labels.commands, icon: I.cmd, key: shortcut, onClick: openPalette },
   ];
+  const inMore = [main[3], ...bottom]; // phones
   const toggle: Item = {
     id: "toggle",
     label: collapsed ? labels.expand : labels.collapse,
@@ -209,7 +210,7 @@ export function Toolbar({
   const w = collapsed ? "w-16" : "w-52";
 
   const tabCls = (on: boolean) =>
-    `relative flex min-w-0 flex-auto flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium ${focusRing} ${
+    `relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium ${focusRing} ${
       on ? "text-blue-600 dark:text-blue-300" : "text-slate-600 dark:text-slate-400"
     }`;
   const phone = (i: Item) => (
@@ -268,16 +269,15 @@ export function Toolbar({
             </button>
           </div>
           {phone(main[2])}
-          {phone(main[3])}
-          {/* "More" is a tab of its own, not a button floating over the bar */}
-          <div ref={moreRef} className="relative flex min-w-0 flex-auto">
-            <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className={tabCls(more)}>
+          {/* "More" is a tab of its own, not a button floating over the bar. Products is in it: two equal tabs on each side keep "+" in the middle. */}
+          <div ref={moreRef} className="relative flex min-w-0 flex-1">
+            <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className={tabCls(more || inMore.some(isActive))}>
               {I.more}
               <span className="max-w-full truncate">{labels.more}</span>
             </button>
             {more && (
               <ul className="absolute bottom-full right-1 mb-2 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-                {bottom.map((i) => {
+                {inMore.map((i) => {
                   const c = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 aria-[current]:bg-blue-50 aria-[current]:text-blue-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:aria-[current]:bg-blue-500/15 dark:aria-[current]:text-blue-200";
                   return (
                     <li key={i.id}>

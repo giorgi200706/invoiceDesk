@@ -16,7 +16,7 @@ import { NOTE_LINES, NOTE_TEXT } from "../InvoiceView";
 import { go } from "../shell/nav";
 import { NumberInput } from "../NumberInput";
 import { type Data, type Invoice, type Line, type Party, type Product, emptyParty, newId, todayIso, update } from "../store";
-import { keep, loadKept } from "./kept";
+import { formKey, keep, loadKept } from "./kept";
 import { input, btn, btn2 } from "./ui";
 import { MAX_LEN } from "@/lib/validate";
 import { Field, PartyFields, cleanParty, partyOk, partyTyped } from "./Me";
@@ -110,14 +110,14 @@ function NoteWarning({ note }: { note: string }) {
 
 /** The invoice form as typed. It lives in sessionStorage until saved, so leaving the page loses nothing (ADR-24; a draft's edits: ADR-37). */
 type FormState = {
-  date: string; buyer: Party; lines: Line[]; note: string;
+  date: string; buyer: Party; base: Party; // the buyer before typing (lib/customers.ts)
+  lines: Line[]; note: string;
   discMode: "pct" | "total"; pctText: string; totalText: string;
   vatIncluded: boolean; // VAT payers only (ADR-27): prices include VAT (default) or VAT goes on top
   corrects?: string; // the cancelled invoice this one replaces ("Correct" saves its draft itself, see invoiceStatus.correct)
 };
-const formKey = () => "invoice-desk:form" + (new URLSearchParams(location.search).get("demo") === "1" ? ":demo" : "");
 const blankForm = (): FormState => ({
-  date: todayIso(), buyer: emptyParty(), lines: [blankLine()], note: "", discMode: "pct", pctText: "", totalText: "", vatIncluded: true,
+  date: todayIso(), buyer: emptyParty(), base: emptyParty(), lines: [blankLine()], note: "", discMode: "pct", pctText: "", totalText: "", vatIncluded: true,
 });
 /** With `products`, lines get today's prices: they may have changed while the form was closed. */
 function loadForm(products?: Product[]): FormState {
@@ -140,7 +140,7 @@ function discountOf(inv: Invoice): Pick<FormState, "discMode" | "pctText" | "tot
     ? { discMode: "total", pctText: "", totalText: tetriToAmountString(net) }
     : { discMode: "pct", pctText: inv.discountPct ? formatPct(inv.discountPct) : "", totalText: "" };
 }
-const sameContent = (inv: Invoice) => ({ buyer: { ...inv.buyer }, lines: inv.lines.map((l) => ({ ...l })), note: inv.note, vatIncluded: inv.vatIncluded ?? true, ...discountOf(inv) });
+const sameContent = (inv: Invoice) => ({ buyer: { ...inv.buyer }, base: inv.buyer, lines: inv.lines.map((l) => ({ ...l })), note: inv.note, vatIncluded: inv.vatIncluded ?? true, ...discountOf(inv) });
 
 const isTouched = (f: Pick<FormState, "corrects" | "note" | "buyer" | "lines">) => !!f.corrects || !!f.note || partyTyped(f.buyer) || f.lines.some((l) => l.name);
 /** A new invoice is half filled in: "Copy as new" would replace it. */
@@ -154,7 +154,7 @@ const savedForm = (inv: Invoice): FormState => ({ date: inv.date, corrects: inv.
 /** "Copy as new": today's date and today's prices. */
 export function startCopy(inv: Invoice, products: Product[]) {
   saveForm({
-    ...blankForm(), buyer: { ...inv.buyer }, note: inv.note,
+    ...blankForm(), buyer: { ...inv.buyer }, base: inv.buyer, note: inv.note,
     lines: inv.lines.slice(0, MAX_INVOICE_LINES).map((l) => lineFromProducts(l, products)),
     pctText: inv.discountPct ? formatPct(inv.discountPct) : "",
     vatIncluded: inv.vatIncluded ?? true,
@@ -170,9 +170,11 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
   data: Data; editing?: Invoice; onSaved: (inv: Invoice) => void; onCancel?: () => void; goMe: () => void;
 }) {
   const { t, lang } = useT();
-  const [init] = useState<FormState>(() => (editing ? loadEdits(editing) ?? savedForm(editing) : loadForm(data.products)));
+  const [init] = useState<FormState>(() => (editing ? { ...savedForm(editing), ...loadEdits(editing) } : loadForm(data.products)));
   const [date, setDate] = useState(init.date);
   const [buyer, setBuyer] = useState<Party>(init.buyer);
+  const [base, setBase] = useState<Party>(init.base);
+  const startBuyer = (p: Party) => { setBuyer({ ...p }); setBase(p); };
   const [lines, setLines] = useState<Line[]>(init.lines);
   const [note, setNote] = useState(init.note);
   // Discount: a percent (quick buttons or typed), or the agreed total, which then gives the percent.
@@ -191,16 +193,16 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
     (formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? summaryRef.current)?.focus();
   }, [failed]);
   useEffect(() => {
-    const form: FormState = { date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects };
+    const form: FormState = { date, buyer, base, lines, note, discMode, pctText, totalText, vatIncluded, corrects };
     if (!editing) return saveForm(form);
     const before = savedForm(editing);
     const changed = (Object.keys(form) as (keyof FormState)[]).some((k) => JSON.stringify(form[k]) !== JSON.stringify(before[k]));
     keep("draft:" + editing.number, changed ? form : null, JSON.stringify(editing));
-  }, [editing, date, buyer, lines, note, discMode, pctText, totalText, vatIncluded, corrects]);
+  }, [editing, date, buyer, base, lines, note, discMode, pctText, totalText, vatIncluded, corrects]);
   const startOver = () => {
     if (!confirm(t.app.confirmDiscard)) return;
     const b = blankForm();
-    setDate(b.date); setBuyer(b.buyer); setLines(b.lines); setNote(b.note);
+    setDate(b.date); startBuyer(b.buyer); setLines(b.lines); setNote(b.note);
     setDiscMode(b.discMode); setPctText(b.pctText); setTotalText(b.totalText); setVatIncluded(b.vatIncluded); setCorrects(undefined); setTried(false);
   };
   const touched = isTouched({ corrects, note, buyer, lines });
@@ -271,7 +273,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
     const stored = update((d) => {
       // Remember the customer (by ID code) so it is never typed twice. Products are only
       // picked from the list, so the list itself doesn't change here.
-      const { buyer: buyerClean, customers } = rememberCustomer(d.customers, cleanParty(buyer), newId);
+      const { buyer: buyerClean, customers } = rememberCustomer(d.customers, cleanParty(buyer), cleanParty(base), newId);
       const fields = {
         date,
         seller: withoutLogo(d.seller!),
@@ -325,7 +327,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
                 getKey={(c) => c.id}
                 fields={(c) => [c.name, c.code]}
                 value={pickedCustomer}
-                onSelect={(c) => setBuyer(c ? { ...c } : emptyParty())}
+                onSelect={(c) => startBuyer(c ?? emptyParty())}
                 placeholder={t.app.invoice.searchCustomer}
                 aria-label={t.app.invoice.searchCustomerAria}
                 emptyText={t.combobox.empty}
@@ -334,7 +336,7 @@ export function NewInvoice({ data, editing, onSaved, onCancel, goMe }: {
               />
             </div>
           )}
-          <button className={btn2} title={t.app.invoice.newCustomerHint} onClick={() => setBuyer(emptyParty())}>{t.app.invoice.newCustomer}</button>
+          <button className={btn2} title={t.app.invoice.newCustomerHint} onClick={() => startBuyer(emptyParty())}>{t.app.invoice.newCustomer}</button>
         </div>
         <PartyFields p={buyer} set={setBuyer} showAll={tried} takenCodes={takenCodes} />
       </div>

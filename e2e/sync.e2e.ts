@@ -542,3 +542,100 @@ test("e-mail and password: checks both, signs up, signs in again, explains mista
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), lang).toBeLessThanOrEqual(0);
   }
 });
+
+// ADR-40: what one person typed never reaches the next one at the same computer.
+
+const note = (page: Page) => page.getByRole("textbox", { name: "Note (optional)" });
+const shop = (): Data => ({ ...sampleData(), customers: [], invoices: [] });
+
+test("a half-typed new invoice stays with its account, and goes when the account's data is deleted", async ({ browser }) => {
+  const cloud = new Cloud();
+  cloud.docs.set("gio", { rev: 1, data: JSON.stringify(shop()), time: "2026-01-01T00:00:00.000Z" });
+  const { page } = await ninoWithWork(cloud, browser);
+  await page.goto("/app/?lang=en#new");
+  await note(page).fill("nino's");
+  await signOut(page, "nino");
+  await page.evaluate(([k, d]) => localStorage.setItem(k, d), [KEY, JSON.stringify(shop())]);
+  await page.reload();
+  await expect(note(page)).toHaveValue(""); // signed out
+  await signIn(page, "gio");
+  await expect(note(page)).toHaveValue("");
+  await signOut(page, "gio");
+  await signIn(page, "nino");
+  await expect(note(page)).toHaveValue("nino's");
+  await deleteData(page, "nino");
+  await expect(page).toHaveURL(/\/signin/);
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("nino's");
+});
+
+test("a customer form open in another tab closes when the account changes", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page, context } = await ninoWithWork(cloud, browser);
+  const other = await context.newPage();
+  await other.goto("/app/?lang=en#customers");
+  await other.getByRole("button", { name: "Edit: ანა ბერიძე" }).click();
+  const address = other.getByRole("textbox", { name: "Address" });
+  await address.fill("typed by nino");
+  await signOut(page, "nino");
+  await expect(address).toHaveCount(0);
+  await signIn(page, "gio");
+  await expect(link(other, "gio")).toBeVisible();
+  await expect(address).toHaveCount(0);
+});
+
+test("moved work leaves nothing for the next person even if the connection drops; typed work moves too", async ({ browser }) => {
+  const cloud = new Cloud();
+  const { page, context } = await cloud.device(browser);
+  await openApp(page, { data: sampleData(), hash: "new" });
+  await note(page).fill("half typed");
+  await signIn(page, "nino");
+  await expect(page.getByRole("button", { name: "Move to my account" })).toBeVisible();
+  await context.route(/firestore/, (r) => r.abort());
+  await page.getByRole("button", { name: "Move to my account" }).click();
+  await expect(note(page)).toHaveValue("half typed");
+  await status(page, "nino", WAITING);
+  expect(await keys(page)).not.toContain(KEY);
+  await signOut(page, "nino"); // not in the account yet: kept for nino, shown to nobody else
+  await signIn(page, "gio");
+  await expect(page.getByRole("button", { name: "Move to my account" })).toHaveCount(0);
+  await signOut(page, "gio");
+  await context.unroute(/firestore/);
+  await signIn(page, "nino");
+  await status(page, "nino", SAVED);
+  expect(cloud.data("nino")).toEqual(sampleData());
+});
+
+test("moving signed-out work never replaces a customer half typed in the account", async ({ browser }) => {
+  const { page } = await new Cloud().device(browser);
+  await openApp(page, { data: sampleData(), hash: "customers" });
+  const address = page.getByRole("textbox", { name: "Address" });
+  const add = page.getByRole("button", { name: "+ New customer" });
+  await add.click();
+  await address.fill("typed signed out");
+  await signIn(page, "nino");
+  await add.click();
+  await address.fill("typed by nino");
+  const move = page.getByRole("button", { name: "Move to my account" });
+  await move.click();
+  await expect(move).toHaveCount(0);
+  await page.reload();
+  await expect(address).toHaveValue("typed by nino");
+  await signOut(page, "nino");
+  await expect(address).toHaveValue("typed signed out"); // not lost either
+});
+
+test("typed work moves to the account also when the tab's storage is almost full", async ({ browser }) => {
+  const { page } = await new Cloud().device(browser);
+  await openApp(page, { data: sampleData(), hash: "new" });
+  await note(page).fill("half typed ".repeat(30));
+  await signIn(page, "nino");
+  const move = page.getByRole("button", { name: "Move to my account" });
+  await expect(move).toBeVisible();
+  await page.evaluate(() => { // room for the account's name in the key, not for a second copy of the form
+    let fill = "";
+    for (let n = 1 << 22; n >= 1; n >>= 1) try { sessionStorage.setItem("fill", fill + "x".repeat(n)); fill += "x".repeat(n); } catch {}
+    sessionStorage.setItem("fill", fill.slice(100));
+  });
+  await move.click();
+  await expect(note(page)).toHaveValue("half typed ".repeat(30));
+});

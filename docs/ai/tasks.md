@@ -1,7 +1,7 @@
 # Tasks
 
 ## Now
-- Sign-in page with Google and e-mail/password, profile page (ADR-34, 35): on branch `profile`, not published. For the user: check the new Georgian and Russian texts; try a real e-mail sign-up and password reset (Email/Password must be on in the Firebase console).
+- Sign-in page with Google and e-mail/password, profile page (ADR-34, 35): on `main` since 2026-12-27. For the user: check the new Georgian and Russian texts; try a real e-mail sign-up and password reset (Email/Password must be on in the Firebase console).
 - Accounts (ADR-33) are live since 2026-12-26. Google sign-in on a computer: tested by the user. **Still to test on the live address** (needs the user's Google account): sign-in in iPhone Safari (pop-ups), "Delete my data" with a spare account.
 - For the user: check the Georgian and Russian privacy text; contact is public GitHub issues (a private address would be better). Sign-in records are removed by hand in the Firebase console on request.
 - Hosting: nothing to find or move (checked 2026-12-26). GitHub Pages serves the site, Firebase is the backend, both free; there is no server of our own (ADR-33).
@@ -13,6 +13,7 @@
 ## Backlog
 - Decisions for the user (ADR-32): custom domain (own origin for localStorage).
 - From QA, small: Delete draft / Correct still use the browser's confirm(); IDN e-mail domains not accepted.
+- Small bugs from the second test (2026-12-27, ADR-40), left by the user's choice: focus lost after a refused sign-in or password change (clicked button); "Copy as new" doesn't ask when only quantity or discount was typed, and "+ New customer" / picking one clears a typed buyer unasked; Tab from an empty product field loses focus for one step; line price cut at 320 px; a disabled account or switched-off sign-up reads as a connection problem; list search misses "Bulki" with a capital B; `/tests` shows red until the Excel tests finish. For the user: e-mail enumeration protection must be on in the Firebase console, or "Forgot password?" reveals unknown addresses.
 - Business analytics (user's ideas): returning vs one-time clients, client/product "drivers" (share of revenue, Pareto), products bought together, seasonality, clients who stopped buying. Demo data already has these patterns.
 - VAT follow-ups (ADR-27): 0% / VAT-free products, credit notes if VAT payers need them; landing/FAQ line about VAT (say it is not the rs.ge tax invoice).
 - From the user stories (later): "issued on / cancelled on" dates (B5), due date + late invoices (A11, D3), line notes (A5), line reorder (A6), new invoice from a customer page (A4, E3), partial cancel (B6), part payment (D4), bulk delete of drafts (C4). From the QA report: on a failed save, highlight and focus the bad invoice line.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { fmt } from "@/i18n";
 import { useT } from "@/i18n/LanguageProvider";
 import { InvoiceView } from "./InvoiceView";
@@ -9,7 +9,7 @@ import { SITE_NAME } from "@/lib/site";
 import { BackupBanner, Welcome } from "./Backup";
 import { Dashboard } from "./Dashboard";
 import { go, openInvoice, useRoute } from "./shell/nav";
-import { syncDemoFromUrl, useData } from "./store";
+import { syncDemoFromUrl, useAccountId, useData } from "./store";
 import { FitToWidth, PriceChanges, PrintActions, StatusBar } from "./invoice/InvoiceActions";
 import { Me } from "./invoice/Me";
 import { formTouched, hasKeptEdits, NewInvoice, startCopy } from "./invoice/NewInvoice";
@@ -20,6 +20,11 @@ import { Products } from "./invoice/Products";
 
 // Page titles (t.app.titles); navigation itself is the toolbar (shell/Toolbar.tsx), route state is the URL hash.
 export function InvoiceApp() {
+  // Another account (signed in or out, maybe in another tab): every open form starts anew, so nothing typed for one is saved in the other.
+  return <Screens key={useAccountId() ?? ""} />;
+}
+
+function Screens() {
   useEffect(() => {
     if (syncDemoFromUrl() && !location.hash) go("dashboard");
   }, []); // runs once on entry
@@ -27,6 +32,7 @@ export function InvoiceApp() {
   const { t, lang } = useT();
   const { tab, invoice } = useRoute();
   const [editing, setEditing] = useState<string | null>(null);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
   const viewing = data && invoice ? data.invoices.find((i) => i.number === invoice) ?? null : null;
   // Unsaved edits reopen the editor, so a draft is never issued or printed without them.
   const editor = !!viewing && isDraft(viewing) && (editing === viewing.number || hasKeptEdits(viewing));
@@ -64,11 +70,12 @@ export function InvoiceApp() {
       <main id="main" className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
         <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{title}</h1>
         <NewInvoice
-          key={"edit-" + viewing.number}
+          key={"edit-" + JSON.stringify(viewing)} // saved again in another tab: start from that, old edits must not overwrite it
           data={data}
           editing={viewing}
           onCancel={() => {
             setEditing(null);
+            rerender(); // after a reload only the kept edits held the editor open, and `editing` was null already
             window.scrollTo(0, 0);
           }}
           onSaved={(inv) => {
@@ -105,6 +112,7 @@ export function InvoiceApp() {
       {tab === "dashboard" && <Dashboard data={data} locale={lang} t={t.dashboard} />}
       {tab === "new" && (
         <NewInvoice
+          key={String(!data.seller)} // signed-out work was just moved here: load the form that came with it
           data={data}
           onSaved={(inv) => openInvoice(inv.number)}
           goMe={() => go("me")}

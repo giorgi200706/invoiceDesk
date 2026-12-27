@@ -221,3 +221,92 @@ test("7: My details and a customer form survive leaving the screen", async ({ pa
   const d = (await readData(page))!;
   expect([d.seller!.address, d.customers.find((c) => c.id === "c2")!.address]).toEqual(["New street 1", "Karva street 2"]);
 });
+
+// Serious bugs from the second test of 2026-12-27 (ADR-40).
+
+test("an older copy of a customer on an invoice never brings the old contacts back", async ({ page }) => {
+  await openApp(page, { data: start(), hash: "new" });
+  await pick(page, "Search saved customers", "Anna");
+  await pick(page, "Line 1: product", "Design");
+  await page.goto("/app/?lang=en#customers");
+  await button(page, "Edit: Anna LLC").click();
+  await box(page, "E-mail").fill("new@example.com");
+  await button(page, "Save").click();
+  const annaNow = async () => (await customers(page)).find((c) => c.includes(anna.code));
+  const kept = `Anna LLC ${anna.code} new@example.com`;
+
+  await page.goto("/app/?lang=en#new"); // the form left open
+  await button(page, "Save and view").click();
+  await expect(page).toHaveURL(/-5$/);
+  expect(await annaNow()).toBe(kept);
+  await page.goto("/app/?lang=en#list");
+  await button(page, "Copy as new: 20261201-3").click();
+  await button(page, "Save and view").click();
+  await expect(page).toHaveURL(/-6$/);
+  expect(await annaNow()).toBe(kept);
+  await page.goto("/app/?lang=en#invoice/20261201-1"); // an old draft
+  await button(page, "Edit").click();
+  await box(page, "Note (optional)").fill("x");
+  await button(page, "Save changes").click();
+  await expect(button(page, "Issue")).toBeVisible();
+  expect(await annaNow()).toBe(kept);
+  await button(page, "Edit").click(); // typed on the invoice: that still updates the customer
+  await box(page, "E-mail").fill("typed@example.com");
+  await button(page, "Save changes").click();
+  await expect(button(page, "Issue")).toBeVisible();
+  expect(await annaNow()).toBe(`Anna LLC ${anna.code} typed@example.com`);
+});
+
+test("another customer's name and code typed over a picked one doesn't replace their e-mail", async ({ page }) => {
+  await openApp(page, { data: start(), hash: "new" });
+  const before = await customers(page);
+  await pick(page, "Search saved customers", "Karva");
+  await box(page, /^Company name/).fill(anna.name);
+  await box(page, /^Tax ID/).fill(anna.code);
+  await pick(page, "Line 1: product", "Design");
+  await button(page, "Save and view").click();
+  await expect(page).toHaveURL(/-5$/);
+  expect(await customers(page)).toEqual(before);
+});
+
+test("an edit open here never overwrites what another tab saved or deleted", async ({ page, context }) => {
+  await openApp(page, { data: start(), hash: "customers" });
+  const other = await context.newPage();
+  other.on("dialog", (d) => d.accept());
+  await other.goto("/app/?lang=en#customers");
+
+  await button(page, "Edit: Karva LLC").click();
+  await box(page, "Address").fill("old edit");
+  await button(other, "Edit: Karva LLC").click();
+  await box(other, "E-mail").fill("fresh@example.com");
+  await button(other, "Save").click();
+  await expect(box(page, "Address")).toHaveCount(0);
+  await page.reload();
+  await expect(button(page, "Edit: Karva LLC")).toBeVisible();
+  await expect(box(page, "Address")).toHaveCount(0);
+  await button(page, "Edit: Karva LLC").click();
+  await expect(box(page, "E-mail")).toHaveValue("fresh@example.com");
+  await button(other, "Delete: Karva LLC").click();
+  await expect(box(page, "Address")).toHaveCount(0);
+
+  await page.goto("/app/?lang=en#invoice/20261201-1");
+  await button(page, "Edit").click();
+  await box(page, "Note (optional)").fill("old edit");
+  await other.goto("/app/?lang=en#invoice/20261201-1");
+  await button(other, "Edit").click();
+  await box(other, "Note (optional)").fill("newer");
+  await button(other, "Save changes").click();
+  await expect(box(page, "Note (optional)")).toHaveValue("newer"); // still the editor, from what is saved now
+});
+
+test("Cancel drops a draft's edits also after a reload", async ({ page }) => {
+  await openApp(page, { data: start(), hash: "invoice/20261201-1" });
+  await button(page, "Edit").click();
+  await box(page, "Note (optional)").fill("typed");
+  await page.reload();
+  await expect(box(page, "Note (optional)")).toHaveValue("typed");
+  await button(page, "Cancel").click();
+  await expect(button(page, "Issue")).toBeVisible();
+  await button(page, "Edit").click();
+  await expect(box(page, "Note (optional)")).toHaveValue("");
+});

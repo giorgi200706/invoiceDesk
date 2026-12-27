@@ -252,7 +252,7 @@ test("the Price heading stands over its numbers", async ({ page }) => {
 });
 
 for (const lang of ["ka", "en", "ru"])
-  test(`phone tab names are not cut on a 320 px screen (${lang})`, async ({ page }) => {
+  test(`phone tab names are not cut on a 320 px screen, and "+" is in the middle (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
     await openApp(page, { data: small() });
     await page.goto(`/app/?lang=${lang}#dashboard`);
@@ -260,4 +260,20 @@ for (const lang of ["ka", "en", "ru"])
     await page.evaluate(() => document.fonts.ready);
     const cut = await page.locator("nav span.truncate:visible").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
     expect(cut).toEqual([]);
+    const plus = (await page.locator("nav:visible button.rounded-full").boundingBox())!;
+    expect(plus.x + plus.width / 2).toBeCloseTo(160, 0);
   });
+
+test("on phones Products opens from More, which is then marked as the open tab", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openApp(page, { data: small() });
+  const nav = page.locator("nav:visible");
+  const products = nav.getByRole("button", { name: "Products", exact: true });
+  await expect(nav.getByRole("button", { name: "More" })).toBeVisible();
+  await expect(products).toHaveCount(0);
+  await nav.getByRole("button", { name: "More" }).click();
+  await products.click();
+  await expect(page).toHaveURL(/#products$/);
+  await expect(products).toHaveCount(0); // the menu closed
+  await expect(nav.getByRole("button", { name: "More" })).toHaveClass(/text-blue-600/);
+});

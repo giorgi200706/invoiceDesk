@@ -18,15 +18,18 @@ export function uniqueIds(customers: Party[]): Party[] {
 export const codesOfOthers = (customers: readonly Party[], buyer: Party): string[] =>
   customers.filter((c) => c.id !== buyer.id && c.name !== buyer.name.trim()).map((c) => c.code);
 
-/** Saves an invoice's buyer among the customers, by ID code. Never touches another customer. */
-export function rememberCustomer(customers: Party[], buyer: Party, newId: () => string): { buyer: Party; customers: Party[] } {
+/**
+ * Saves an invoice's buyer among the customers, by ID code. Never touches another customer. `base` = the buyer before the
+ * user typed (picked customer, saved draft, copied invoice, or empty): only what differs from it changes a saved customer,
+ * so an older copy on an invoice never brings old contacts back.
+ */
+export function rememberCustomer(customers: Party[], buyer: Party, base: Party, newId: () => string): { buyer: Party; customers: Party[] } {
   const same = customers.find((c) => c.code === buyer.code);
   let saved = buyer;
-  if (same && same.id !== buyer.id) {
-    // The customer was typed again, not picked: what was left empty stays as saved.
-    const typed = Object.fromEntries(Object.entries(buyer).filter(([, v]) => v));
+  if (same) {
+    const typed = Object.fromEntries(Object.entries(buyer).filter(([k, v]) => v !== base[k as keyof Party]));
     saved = { ...same, ...typed, id: same.id, createdAt: same.createdAt };
-  } else if (!same && customers.some((c) => c.id === buyer.id)) {
+  } else if (customers.some((c) => c.id === buyer.id)) {
     saved = { ...buyer, id: newId(), createdAt: undefined }; // picked, then given another code: a new customer
   }
   return { buyer: { ...buyer, id: saved.id }, customers: [...customers.filter((c) => c.code !== buyer.code), saved] };

@@ -8,6 +8,7 @@ const basePath = pages ? "/invoiceDesk" : "";
 const buildId = process.env.GITHUB_SHA?.slice(0, 12) || Date.now().toString(36);
 
 const nextConfig: NextConfig = {
+  devIndicators: false, // the dev-only "N" badge covers the menu (phone bar and rail); errors still show
   // Off everywhere: not supported with static export (and route segment config like
   // `dynamic = "force-static"` is rejected when it is on); the app keeps all data in the browser anyway.
   cacheComponents: false,
